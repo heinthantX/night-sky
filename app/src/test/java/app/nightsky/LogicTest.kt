@@ -53,6 +53,7 @@ class LogicTest {
         assertEquals(0f, Breath.curve(0f), 0.001f)
         assertEquals(1.6f, Breath.curve(4f), 0.001f)
         assertEquals(0.8f, Breath.curve(7f), 0.001f)
+        assertEquals(1f, Breath.full(4f), 0.001f)
         assertEquals(0f, Breath.curve(10f), 0.001f)
         assertTrue(Breath.isIn(13.9f))
         assertFalse(Breath.isIn(14f))

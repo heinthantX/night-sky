@@ -36,7 +36,7 @@ object LockLinks {
         val nm = c.getSystemService(NotificationManager::class.java)
         val away = !c.getSystemService(PowerManager::class.java).isInteractive || c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val s = NightSky.gate(c).settings
-        val links = if (away && s.lockLinksOn) HomePages.alive(s.lockLinks, s.homePages) else emptyList()
+        val links = if (away && s.lockLinksOn) s.lockLinks else emptyList()
         if (links.isEmpty()) return nm.cancel(ID)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, c.getString(R.string.lock_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {

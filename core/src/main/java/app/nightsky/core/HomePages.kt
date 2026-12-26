@@ -45,8 +45,24 @@ object HomePages {
         apps = if (pkg in page.apps) page.apps - pkg else if (page.apps.size < MAX_APPS) page.apps + pkg else page.apps,
     )
 
-    fun <T> moveUp(list: List<T>, index: Int): List<T> =
-        if (index !in 1..list.lastIndex) list else list.toMutableList().apply { add(index - 1, removeAt(index)) }
+    fun <T> move(list: List<T>, from: Int, to: Int): List<T> =
+        if (from !in list.indices || to !in list.indices) list else list.toMutableList().apply { add(to, removeAt(from)) }
+
+    /** Where a row lands when it is dragged [dy] from its place: it passes a neighbour once it is over half of it. */
+    fun dropIndex(heights: List<Int>, from: Int, dy: Float): Int {
+        val step = if (dy > 0) 1 else -1
+        var to = from
+        var left = kotlin.math.abs(dy)
+        while (to + step in heights.indices && left > heights[to + step] / 2f) {
+            to += step
+            left -= heights[to]
+        }
+        return to
+    }
+
+    /** What the lock screen shows: the user's own list, or the first pages until there is one. */
+    fun shortcuts(own: List<Link>?, pages: List<HomePage>) =
+        alive(own ?: pages.take(MAX_LINKS).map { Link(Link.Kind.PAGE, it.id) }, pages)
 
     /** Shortcuts to a page that no longer exists are dropped. */
     fun alive(links: List<Link>, pages: List<HomePage>) =

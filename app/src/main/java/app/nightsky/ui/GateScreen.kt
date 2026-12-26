@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -87,7 +88,10 @@ fun GateScreen(a: GateActivity) {
         // The picture stays in the upper part, so the words and buttons never cover it.
         NativeCanvas(Modifier.fillMaxWidth().fillMaxHeight(0.72f)) { canvas, w, h ->
             val breathing = a.step == Step.BREATHE && !still
-            DotArt.draw(canvas, w, h, scene, if (still) 4f else time, if (breathing) Breath.curve(time) else 0.3f, moods)
+            DotArt.draw(
+                canvas, w, h, scene, if (still) 4f else time, if (breathing) Breath.curve(time) else 0.3f, moods,
+                zoom = if (breathing) DotArt.breathZoom(Breath.full(time)) else 1f,
+            )
         }
         if (a.step == Step.BREATHE) SkipButton(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp), a::startSkip)
         Column(
@@ -116,7 +120,14 @@ fun GateScreen(a: GateActivity) {
             }
             Text(
                 title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.graphicsLayer {
+                    // The words swell and fade with the picture.
+                    if (a.step != Step.BREATHE || still) return@graphicsLayer
+                    val breath = Breath.full(time)
+                    scaleX = 0.9f + 0.3f * breath
+                    scaleY = scaleX
+                    alpha = 0.6f + 0.4f * breath
+                },
             )
             Text(sub, color = Soft, textAlign = TextAlign.Center)
             FlowRow(

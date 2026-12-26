@@ -124,7 +124,7 @@
     <string name="widget_drawer">Drawer</string>
     <string name="pin_failed">Your home screen cannot add it from here. Press and hold the home screen and choose Widgets.</string>
     <string name="icons_title">Icons</string>
-    <string name="icons_how">Use the dot icons</string>
+    <string name="icons_how">Dot icons on your own home screen</string>
     <string name="icons_step1">Press and hold an empty spot on your home screen.</string>
     <string name="icons_step2">Open the home screen settings and find the icon pack choice.</string>
     <string name="icons_step3">Choose Night Sky.</string>

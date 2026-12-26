@@ -47,7 +47,7 @@ class Settings(private val kv: Kv) {
     var homePages: List<HomePage> get() = homePagesOrNull.orEmpty(); set(v) = set("home_pages", HomePages.encode(v))
     /** Shortcuts on the lock screen, off until the user turns them on. */
     var lockLinksOn: Boolean get() = kv.get("lock_on") == "true"; set(v) = set("lock_on", v)
-    var lockLinks: List<Link> get() = kv.get("lock_links").orEmpty().lines().mapNotNull(Link::decode)
+    var lockLinks: List<Link> get() = HomePages.shortcuts(kv.get("lock_links")?.lines()?.mapNotNull(Link::decode), homePages)
         set(v) = set("lock_links", v.distinct().take(HomePages.MAX_LINKS).joinToString("\n") { it.encode() })
 
     /** Notification control is off until the user turns it on; off means every notification is left alone. */

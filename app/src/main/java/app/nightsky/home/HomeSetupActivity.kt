@@ -46,7 +46,7 @@ class HomeSetupActivity : ComponentActivity() {
         setContent {
             NightTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    HomeSetup(gate, changes, Modifier.safeDrawingPadding(), ::setFullTheme, ::pickWidget) { HomeWidgets.remove(this, it); changes++ }
+                    HomeSetup(gate, intent.getStringExtra("edit"), changes, Modifier.safeDrawingPadding(), ::setFullTheme, ::pickWidget) { HomeWidgets.remove(this, it); changes++ }
                 }
             }
         }

@@ -71,14 +71,18 @@ object Watching {
 object Breath {
     private const val IN = 4f
     private const val OUT = 6f
+    private const val PEAK = 1.6f
     fun isIn(seconds: Float) = seconds % (IN + OUT) < IN
 
     /** The curve of the preview: smooth up for 4 s, smooth down for 6 s, peak 1.6. */
     fun curve(seconds: Float): Float {
         val e = seconds % (IN + OUT)
         val x = if (e < IN) e / IN else 1 - (e - IN) / OUT
-        return x * x * (3 - 2 * x) * 1.6f
+        return x * x * (3 - 2 * x) * PEAK
     }
+
+    /** The same curve from 0, lungs empty, to 1, lungs full. */
+    fun full(seconds: Float) = curve(seconds) / PEAK
 }
 
 object Skipping {

@@ -29,8 +29,20 @@ class HomePagesTest {
         assertEquals(listOf("x", "y", "z"), HomePages.toggle(page, "z").apps)
     }
 
+    @Test fun aDraggedRowLandsWhereItIsDropped() {
+        val h = listOf(100, 100, 40)
+        assertEquals(listOf(0, 1, 2, 2), listOf(50f, 51f, 121f, 9999f).map { HomePages.dropIndex(h, 0, it) })
+        assertEquals(listOf(2, 1, 0), listOf(-50f, -51f, -9999f).map { HomePages.dropIndex(h, 2, it) })
+        assertEquals(1, HomePages.dropIndex(h, 1, 0f))
+    }
+
+    @Test fun shortcutsStartWithThePagesUntilTheUserHasAList() {
+        assertEquals(listOf(Link(Link.Kind.PAGE, "a")), HomePages.shortcuts(null, listOf(page)))
+        assertEquals(emptyList<Link>(), HomePages.shortcuts(emptyList(), listOf(page)))
+    }
+
     @Test fun movingAndDeadLinks() {
-        assertEquals(listOf("y", "x"), HomePages.moveUp(page.apps, 1)); assertEquals(page.apps, HomePages.moveUp(page.apps, 0))
+        assertEquals(listOf("b", "c", "a"), HomePages.move(listOf("a", "b", "c"), 0, 2)); assertEquals(page.apps, HomePages.move(page.apps, 0, 9))
         val app = Link(Link.Kind.APP, "x")
         assertEquals(listOf(app, Link(Link.Kind.PAGE, "a")), HomePages.alive(listOf(app, Link(Link.Kind.PAGE, "gone"), Link(Link.Kind.PAGE, "a")), listOf(page)))
     }

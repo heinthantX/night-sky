@@ -6,7 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.nightsky.AppItem
 import app.nightsky.AppLists
@@ -30,7 +30,10 @@ import app.nightsky.core.Link
 import app.nightsky.look.Look
 import app.nightsky.ui.Card
 import app.nightsky.ui.Character
+import app.nightsky.ui.DotIcon
+import app.nightsky.ui.DragList
 import app.nightsky.ui.Heading
+import app.nightsky.ui.IconStyles
 import app.nightsky.ui.LineButton
 import app.nightsky.ui.MainButton
 import app.nightsky.ui.Note
@@ -43,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeSetup(
-    gate: Gate, changes: Int, modifier: Modifier, setFullTheme: (Boolean) -> Unit,
+    gate: Gate, start: String?, changes: Int, modifier: Modifier, setFullTheme: (Boolean) -> Unit,
     pickWidget: (String) -> Unit, removeWidget: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -52,9 +55,10 @@ fun HomeSetup(
     val apps = homeApps(Unit)
     LaunchedEffect(apps != null) { if (apps != null) withContext(Dispatchers.IO) { FullTheme.ensurePages(context, gate, apps) } }
     val pages = remember(rev) { s.homePages }
-    val links = remember(rev) { HomePages.alive(s.lockLinks, s.homePages) }
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val links = remember(rev) { s.lockLinks }
+    var editing by rememberSaveable { mutableStateOf(start) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<HomePage?>(null) }
     val page = pages.firstOrNull { it.id == editing }
     if (page != null) {
         BackHandler { editing = null }
@@ -74,14 +78,19 @@ fun HomeSetup(
             Heading(stringResource(R.string.pages_title))
             Note(stringResource(R.string.pages_note))
         }
-        itemsIndexed(pages, { _, p -> "p" + p.id }) { i, p ->
-            Card {
-                Text(p.name, style = MaterialTheme.typography.titleMedium)
-                Note(p.apps.mapNotNull { pkg -> apps?.firstOrNull { it.pkg == pkg }?.label }.joinToString().ifEmpty { stringResource(R.string.page_empty) })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MainButton(stringResource(R.string.edit)) { editing = p.id }
-                    if (i > 0) LineButton(stringResource(R.string.move_up)) { s.homePages = HomePages.moveUp(pages, i) }
-                    if (pages.size > 1) LineButton(stringResource(R.string.remove)) { removeWidget(p.id); s.homePages = pages - p }
+        item {
+            DragList(pages, { it.id }, { s.homePages = it }) { p ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 10.dp)) {
+                        Text(p.name, style = MaterialTheme.typography.titleMedium)
+                        val names = p.apps.mapNotNull { pkg -> apps?.firstOrNull { it.pkg == pkg }?.label }.joinToString()
+                        Text(
+                            if (apps == null) "" else names.ifEmpty { stringResource(R.string.page_empty) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    LineButton(stringResource(R.string.edit)) { editing = p.id }
+                    if (pages.size > 1) Remove(p.name) { removing = p }
                 }
             }
         }
@@ -96,16 +105,30 @@ fun HomeSetup(
             Heading(stringResource(R.string.lock_title))
             Card { SwitchRow(stringResource(R.string.lock_switch), remember(rev) { s.lockLinksOn }, stringResource(R.string.lock_note)) { s.lockLinksOn = it } }
         }
-        itemsIndexed(links, { _, l -> "l" + l.encode() }) { i, l ->
-            val name = LockLinks.name(context, l)
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Image(remember(rev, l) { LockLinks.icon(context, l, 120).asImageBitmap() }, null, Modifier.size(44.dp))
-                Column(Modifier.weight(1f)) { Text(name); if (l.kind == Link.Kind.PAGE) Note(stringResource(R.string.link_page)) }
-                if (i > 0) LineButton(stringResource(R.string.move_up)) { s.lockLinks = HomePages.moveUp(links, i) }
-                LineButton(stringResource(R.string.remove)) { s.lockLinks = links - l }
+        item {
+            DragList(links, { it.encode() }, { s.lockLinks = it }) { l ->
+                val name = LockLinks.name(context, l)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Image(remember(rev, l) { LockLinks.icon(context, l, 120).asImageBitmap() }, null, Modifier.size(44.dp))
+                    Column(Modifier.weight(1f)) { Text(name); if (l.kind == Link.Kind.PAGE) Note(stringResource(R.string.link_page)) }
+                    Remove(name) { s.lockLinks = links - l }
+                }
             }
         }
         if (links.size < HomePages.MAX_LINKS) item { MainButton(stringResource(R.string.lock_add)) { adding = true } }
+        item {
+            Heading(stringResource(R.string.icons_title))
+            IconStyles(gate)
+        }
+    }
+    removing?.let { p ->
+        AlertDialog(
+            { removing = null },
+            { TextButton({ removeWidget(p.id); s.homePages = s.homePages.filter { it.id != p.id }; removing = null }) { Text(stringResource(R.string.remove)) } },
+            dismissButton = { TextButton({ removing = null }) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(R.string.remove_named, p.name)) },
+            text = { Text(stringResource(R.string.page_remove_note)) },
+        )
     }
     if (adding) LinkPicker(pages, apps.orEmpty(), links, { adding = false }) { s.lockLinks = links + it; s.lockLinksOn = true; adding = false }
 }
@@ -148,7 +171,9 @@ private fun PageEditor(
     var name by rememberSaveable(page.id) { mutableStateOf(page.name) }
     val hasWidget = remember(changes, page.id) { HomeWidgets.id(context, page.id) != AppWidgetManager.INVALID_APPWIDGET_ID }
     val chosen = page.apps.mapNotNull { pkg -> apps?.firstOrNull { it.pkg == pkg } }
-    val full = page.apps.size >= HomePages.MAX_APPS
+    // Only installed apps count, or a removed one would take a place nobody can free.
+    val now = page.copy(apps = chosen.map { it.pkg })
+    val full = chosen.size >= HomePages.MAX_APPS
     LazyColumn(modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(20.dp)) {
         item {
             OutlinedTextField(name, { name = it.take(20); if (name.isNotBlank()) save(page.copy(name = name.trim())) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.page_name)) })
@@ -159,11 +184,13 @@ private fun PageEditor(
             }
             Heading(stringResource(R.string.page_apps, chosen.size, HomePages.MAX_APPS))
         }
-        itemsIndexed(chosen, { _, a -> "c" + a.pkg }) { i, a ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Character(a, asleep = false, size = 40)
-                Text(a.label, Modifier.weight(1f))
-                if (i > 0) LineButton(stringResource(R.string.move_up)) { save(page.copy(apps = HomePages.moveUp(chosen.map { it.pkg }, i))) }
+        item {
+            DragList(chosen, { it.pkg }, { new -> save(page.copy(apps = new.map { it.pkg })) }) { a ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Character(a, asleep = false, size = 40)
+                    Text(a.label, Modifier.weight(1f))
+                    Remove(a.label) { save(HomePages.toggle(now, a.pkg)) }
+                }
             }
         }
         item {
@@ -173,7 +200,7 @@ private fun PageEditor(
         items(AppLists.search(apps.orEmpty(), query), { "a" + it.pkg }) { a ->
             val inside = a.pkg in page.apps
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(inside, enabled = inside || !full, role = Role.Checkbox) { save(HomePages.toggle(page, a.pkg)) },
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(inside, enabled = inside || !full, role = Role.Checkbox) { save(HomePages.toggle(now, a.pkg)) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Character(a, asleep = false, size = 40)
@@ -183,3 +210,12 @@ private fun PageEditor(
         }
     }
 }
+
+/** A cross that takes one thing off a list. */
+@Composable
+private fun Remove(name: String, onClick: () -> Unit) {
+    val says = stringResource(R.string.remove_named, name)
+    IconButton(onClick, Modifier.semantics { contentDescription = says }) { DotIcon(cross, androidx.compose.ui.graphics.Color.White) }
+}
+
+private val cross = listOf("1...1", ".1.1.", "..1..", ".1.1.", "1...1")

@@ -2,11 +2,15 @@
 
 A calm, dot-matrix digital-detox theme for Android, made for the Nothing Phone. Apps that eat your time fall asleep: opening one shows a short breathing pause first, and the pause grows with every visit. Messages still reach you.
 
+[![Night Sky demo](docs/demo/demo.webp)](docs/demo/demo.mp4)
+
+[Watch the video](docs/demo/demo.mp4) (50 seconds, recorded on a clean Android emulator with made-up data)
+
 - **Sleeping apps:** search, filter and change many at once. New apps start asleep.
-- **The pause:** a growing wait, one mood tap, and a hard-to-use skip (hold, reason, random code, fingerprint) with your own daily limit or none.
+- **The pause:** a picture that breathes in and out with you, a growing wait, one mood tap, and a hard-to-use skip (hold, reason, random code, fingerprint) with your own daily limit or none.
 - **Look:** six moving wallpapers with shuffle and brightness, five widgets, and app characters that close their eyes. Nothing style, phone icons and installed icon packs also work.
-- **Full theme (optional):** a home screen with only a few apps on named pages.
-- **Lock screen shortcuts:** up to four apps or home pages.
+- **Full theme (optional):** a home screen with only a few apps on named pages. Tap or slide the dots to change page; drag to sort.
+- **Lock screen shortcuts:** up to four apps or home pages, starting with your first pages.
 - **Notifications:** always, normal, silent, only in Night Sky, or blocked, per app and by schedule.
 - **Your week:** when you slip, why, and one suggestion.
 

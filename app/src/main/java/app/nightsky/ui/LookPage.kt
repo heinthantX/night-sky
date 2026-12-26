@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import android.content.Intent
 import app.nightsky.AppLists
 import app.nightsky.R
+import app.nightsky.home.FullTheme
 import app.nightsky.home.HomeSetupActivity
 import app.nightsky.core.Gate
 import app.nightsky.core.Scene
@@ -80,6 +83,11 @@ fun LookPage(gate: Gate, tick: Long, iconsPage: () -> Unit) {
             Note(stringResource(R.string.home_open_note))
             MainButton(stringResource(R.string.home_open)) { context.startActivity(Intent(context, HomeSetupActivity::class.java)) }
         }
+        Heading(stringResource(R.string.icons_title))
+        IconStyles(gate)
+        // Only another home screen has its own icon pack choice.
+        if (!remember(tick) { FullTheme.isOn(context) }) LineButton(stringResource(R.string.icons_how), onClick = iconsPage)
+        Heading(stringResource(R.string.background_title))
         Scene.entries.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { scene ->
@@ -122,18 +130,16 @@ fun LookPage(gate: Gate, tick: Long, iconsPage: () -> Unit) {
                 }
             }
         }
-        Heading(stringResource(R.string.icons_title))
-        IconStyles(gate, tick)
-        MainButton(stringResource(R.string.icons_how), onClick = iconsPage)
     }
 }
 
 /** Night Sky's own icon style, with a sample of how awake and asleep look in it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun IconStyles(gate: Gate, tick: Long) {
+fun IconStyles(gate: Gate) {
     val context = LocalContext.current
-    val style = remember(tick) { gate.settings.iconStyle }
+    val rev by gate.settings.rev.collectAsState()
+    val style = remember(rev) { gate.settings.iconStyle }
     val packs = remember { Icons.packs(context) }
     val names = listOf(
         Icons.NIGHT to stringResource(R.string.app_name), Icons.NOTHING to stringResource(R.string.icons_nothing),

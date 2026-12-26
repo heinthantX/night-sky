@@ -29,7 +29,8 @@ class RecapReceiver : BroadcastReceiver() {
         val open = PendingIntent.getActivity(
             c, 1, Intent(c, MainActivity::class.java).setAction("app.nightsky.WEEK"), PendingIntent.FLAG_IMMUTABLE,
         )
-        val note = Watch.builder(c, "recap", c.getString(R.string.channel_recap), NotificationManager.IMPORTANCE_DEFAULT)
+        // Quiet, because Android folds two louder ones together and the lock screen shortcuts would shrink to a title.
+        val note = Watch.builder(c, "recap", c.getString(R.string.channel_recap), NotificationManager.IMPORTANCE_LOW)
             .setContentTitle(c.resources.getQuantityString(R.plurals.recap_title, back, back))
             .setContentIntent(open).setAutoCancel(true).build()
         c.getSystemService(NotificationManager::class.java).notify(3, note)

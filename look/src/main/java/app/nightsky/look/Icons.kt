@@ -57,9 +57,14 @@ object Icons {
         val own = c.packageManager.getApplicationIcon(pkg)
         val body = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(body)
-        if (style == NOTHING) drawPlain(canvas, px, own)
+        val picture = when (style) {
+            NOTHING -> null
+            PHONE -> own
+            else -> pack(c, style).icon(c, pkg)
+        }
+        // An app the pack does not know gets the plain look, so it does not stand out.
+        if (picture == null) drawPlain(canvas, px, own)
         else {
-            val picture = if (style == PHONE) own else pack(c, style).icon(c, pkg) ?: own
             picture.setBounds(0, 0, px, px)
             picture.draw(canvas)
         }
