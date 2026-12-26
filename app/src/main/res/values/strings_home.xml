@@ -1,0 +1,35 @@
+<resources>
+    <string name="home_label">Night Sky home</string>
+    <string name="home_open">Home screen and lock screen</string>
+    <string name="home_open_note">A home screen with only a few apps, and shortcuts on the lock screen.</string>
+    <string name="full_theme">Full theme</string>
+    <string name="full_theme_note">Night Sky becomes your home screen. Switch it off to get your old one back, exactly as it was.</string>
+    <string name="page_look">Look at it</string>
+    <string name="pages_title">Pages</string>
+    <string name="pages_note">Swipe sideways between pages. Swipe up for all apps. Hold an empty place to come back here.</string>
+    <string name="page_home">Home</string>
+    <string name="page_messages">Messages</string>
+    <string name="page_tools">Tools</string>
+    <string name="page_new">New page</string>
+    <string name="page_add">Add a page</string>
+    <string name="page_name">Page name</string>
+    <string name="page_apps">On this page: %1$d of %2$d</string>
+    <string name="page_choose">Choose apps</string>
+    <string name="page_empty">No apps here yet.</string>
+    <string name="all_apps">All apps</string>
+    <string name="move_up">Up</string>
+    <string name="remove">Remove</string>
+    <string name="widget_add">Add a widget</string>
+    <string name="widget_change">Change widget</string>
+    <string name="widget_failed">This phone did not open its widget list.</string>
+    <string name="lock_title">Lock screen shortcuts</string>
+    <string name="lock_switch">Show on the lock screen</string>
+    <string name="lock_note">Up to 4. Tap one, unlock, and you are there. They sit in a silent notification, only while the phone is locked.</string>
+    <string name="lock_add">Add a shortcut</string>
+    <string name="lock_channel">Lock screen shortcuts</string>
+    <string name="link_page">Home page</string>
+    <string name="link_to_page">Page: %1$s</string>
+    <string name="icons_nothing">Nothing style</string>
+    <string name="icons_phone">Phone icons</string>
+    <string name="icons_style_note">Used in Night Sky: sleeping apps, notifications, drawer, lock screen and full theme. In every style a sleeping app turns grey with a red z.</string>
+</resources>

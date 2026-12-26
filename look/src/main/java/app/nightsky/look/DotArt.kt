@@ -1,0 +1,43 @@
+package app.nightsky.look
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import app.nightsky.core.Mood
+import app.nightsky.core.Scene
+import kotlin.math.ceil
+
+/** Antialiased fill paint, one per thread: the wallpaper and widgets draw on different threads. */
+internal object Paints {
+    private val local = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG) }
+    fun get(): Paint = local.get()!!
+}
+
+/** The dot wallpaper of docs/preview.html. [moods] are the lit dots. */
+object DotArt {
+    private const val SOFT_RED = 0xFF5A50
+
+    fun draw(
+        c: Canvas, w: Float, h: Float, scene: Scene, t: Float, breath: Float, moods: List<Mood>,
+        glow: Int = 100, cols: Int = 44, background: Int? = Color.BLACK,
+    ) {
+        if (w <= 0f || h <= 0f || cols <= 0) return
+        val paint = Paints.get()
+        if (background != null) {
+            paint.color = background
+            c.drawRect(0f, 0f, w, h, paint)
+        }
+        val p = w / cols
+        val rows = ceil(h / p).toInt()
+        val q = 1.0 / cols
+        val ratio = h.toDouble() / w
+        val g = glow / 100.0
+        for (y in 0 until rows) for (x in 0 until cols) {
+            val z = SceneMath.value(scene, (x + .5) * q, (y + .5) * q, ratio, x, y, t.toDouble(), breath.toDouble(), moods, q)
+            val a = if (z < 0) -z else z
+            if (a < SceneMath.MIN_VISIBLE) continue
+            paint.color = SceneMath.argb(SceneMath.alpha(a, g), if (z < 0) SOFT_RED else 0xFFFFFF)
+            c.drawCircle((x + .5f) * p, (y + .5f) * p, p * (.2 + (.1 + .16 * g) * a).toFloat(), paint)
+        }
+    }
+}

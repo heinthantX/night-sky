@@ -1,0 +1,46 @@
+<resources>
+    <string name="quiet_listener">Night Sky notifications</string>
+    <string name="quiet_channel_silent">Silenced notifications</string>
+    <string name="quiet_channel_waited">After a quiet time</string>
+    <plurals name="quiet_waited">
+        <item quantity="one">%d notification waited for you</item>
+        <item quantity="other">%d notifications waited for you</item>
+    </plurals>
+    <string name="quiet_title">Notifications</string>
+    <string name="quiet_switch">Manage my notifications</string>
+    <string name="quiet_switch_note">Off means Night Sky leaves every notification alone. Calls and alarms are never touched.</string>
+    <string name="quiet_need_access">Android needs your permission first, so Night Sky can see notifications as they arrive. They stay on this phone.</string>
+    <string name="quiet_allow">Give permission</string>
+    <string name="quiet_times">Quiet times</string>
+    <string name="quiet_times_empty">Add one for work, study or sleep.</string>
+    <string name="quiet_add">Add a quiet time</string>
+    <string name="quiet_name">Name</string>
+    <string name="quiet_name_default">Quiet time</string>
+    <string name="quiet_from">From</string>
+    <string name="quiet_to">To</string>
+    <string name="quiet_next_day">Ends the next day</string>
+    <string name="quiet_for_asleep">Sleeping apps</string>
+    <string name="quiet_for_others">Other apps</string>
+    <string name="quiet_people">Apps set to Always reach me still ring.</string>
+    <string name="quiet_save">Save</string>
+    <string name="quiet_cancel">Cancel</string>
+    <string name="quiet_delete">Delete</string>
+    <string name="quiet_ok">OK</string>
+    <string name="quiet_waiting">Kept for you</string>
+    <string name="quiet_waiting_empty">Nothing is waiting.</string>
+    <string name="quiet_clear">Clear all</string>
+    <string name="quiet_apps">Each app</string>
+    <string name="quiet_search">Search apps</string>
+    <string name="quiet_default">Back to default</string>
+    <string name="quiet_android">Android\'s own settings for this app</string>
+    <string name="quiet_always">Always reach me</string>
+    <string name="quiet_ring">Normal</string>
+    <string name="quiet_silent">Silent</string>
+    <string name="quiet_in_app">Only in Night Sky</string>
+    <string name="quiet_block">Blocked</string>
+    <string name="quiet_always_note">Rings, even in a quiet time</string>
+    <string name="quiet_ring_note">As the app sends it</string>
+    <string name="quiet_silent_note">Shown without sound</string>
+    <string name="quiet_in_app_note">Kept in the list here</string>
+    <string name="quiet_block_note">Removed and not kept</string>
+</resources>

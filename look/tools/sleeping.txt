@@ -1,0 +1,5 @@
+# Browsers, video and social apps in components.txt that Sleepy.known does not list; Android reports their category.
+com.android.chrome
+com.brave.browser
+org.mozilla.firefox
+org.videolan.vlc

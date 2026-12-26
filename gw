@@ -1,0 +1,8 @@
+#!/bin/sh
+# Gradle with this project's own cache, so deleting the folder removes everything.
+cd "$(dirname "$0")" || exit 1
+[ -d /opt/homebrew/opt/openjdk@21 ] && export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export GRADLE_USER_HOME="$PWD/.gradle-home"
+# On a small Mac an optional queue script keeps heavy jobs from running side by side.
+[ -x "$HOME/.claude/bin/heavy" ] && exec "$HOME/.claude/bin/heavy" ./gradlew "$@"
+exec ./gradlew "$@"

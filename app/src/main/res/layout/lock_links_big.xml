@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="84dp" android:gravity="center" android:orientation="horizontal">
+    <LinearLayout android:id="@+id/link1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+        <ImageView android:id="@+id/link1_icon" android:layout_width="48dp" android:layout_height="48dp" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/link1_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/link2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+        <ImageView android:id="@+id/link2_icon" android:layout_width="48dp" android:layout_height="48dp" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/link2_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/link3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+        <ImageView android:id="@+id/link3_icon" android:layout_width="48dp" android:layout_height="48dp" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/link3_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/link4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+        <ImageView android:id="@+id/link4_icon" android:layout_width="48dp" android:layout_height="48dp" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/link4_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    </LinearLayout>
+</LinearLayout>

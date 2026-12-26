@@ -1,0 +1,192 @@
+package app.nightsky
+
+import app.nightsky.core.Rules
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
+
+/** Everything here is free of Android classes so it can be unit tested. */
+
+/** Matches [contains] for the fixed list and for anything without a launcher icon, without listing all packages. */
+class NeverPause(private val fixed: Set<String>, private val launchable: Set<String>) : AbstractSet<String>() {
+    override val size get() = fixed.size
+    override fun iterator() = fixed.iterator()
+    // An empty launcher list means the lookup failed; then nothing may be paused.
+    override fun contains(element: String) = element in fixed || element !in launchable
+}
+
+enum class Ev { RESUMED, PAUSED, SCREEN_ON, SCREEN_OFF, UNLOCKED, LOCKED }
+data class UsageEv(val at: Long, val type: Ev, val pkg: String = "")
+
+object Watching {
+    const val GAP_MS = 20 * 60_000L
+    private const val START_AGAIN_MS = 1_500L
+
+    fun lastResumed(events: List<UsageEv>, previous: String?): String? =
+        events.lastOrNull { it.type == Ev.RESUMED }?.pkg ?: previous
+
+    /** The pause needs a moment to appear, so the same app is not started again at once. */
+    fun needsStart(pkg: String, onScreen: String?, startedPkg: String?, startedAt: Long, now: Long) =
+        pkg != onScreen && !(pkg == startedPkg && now - startedAt < START_AGAIN_MS)
+
+    /** How long the phone was open for use between [from] and [to]. */
+    fun usableMs(events: List<UsageEv>, from: Long, to: Long): Long {
+        var since: Long? = null
+        var total = 0L
+        for (e in events) {
+            if (e.at < from || e.at > to) continue
+            when (e.type) {
+                Ev.SCREEN_ON, Ev.UNLOCKED -> if (since == null) since = e.at
+                Ev.SCREEN_OFF, Ev.LOCKED -> { since?.let { total += e.at - it }; since = null }
+                else -> Unit
+            }
+        }
+        return total + (since?.let { to - it } ?: 0)
+    }
+
+    /** Foreground time per package from resume and pause events. */
+    fun foregroundMs(events: List<UsageEv>, now: Long): Map<String, Long> {
+        val open = mutableMapOf<String, Long>()
+        val total = mutableMapOf<String, Long>()
+        fun close(pkg: String, at: Long) { open.remove(pkg)?.let { total[pkg] = (total[pkg] ?: 0) + at - it } }
+        for (e in events) when (e.type) {
+            Ev.RESUMED -> open.getOrPut(e.pkg) { e.at }
+            Ev.PAUSED -> close(e.pkg, e.at)
+            Ev.SCREEN_OFF -> open.keys.toList().forEach { close(it, e.at) }
+            else -> Unit
+        }
+        open.keys.toList().forEach { close(it, now) }
+        return total
+    }
+
+    fun encodeTimes(times: Map<String, Long>) = times.entries.joinToString(";") { "${it.key}=${it.value}" }
+    fun decodeTimes(text: String): Map<String, Long> = text.split(';').mapNotNull {
+        val f = it.split('=')
+        f.getOrNull(1)?.toLongOrNull()?.let { ms -> f[0] to ms }
+    }.toMap()
+}
+
+object Breath {
+    private const val IN = 4f
+    private const val OUT = 6f
+    fun isIn(seconds: Float) = seconds % (IN + OUT) < IN
+
+    /** The curve of the preview: smooth up for 4 s, smooth down for 6 s, peak 1.6. */
+    fun curve(seconds: Float): Float {
+        val e = seconds % (IN + OUT)
+        val x = if (e < IN) e / IN else 1 - (e - IN) / OUT
+        return x * x * (3 - 2 * x) * 1.6f
+    }
+}
+
+object Skipping {
+    const val HOLD_MS = 3_000L
+    const val WAIT_IS_FASTER_S = 25
+
+    fun secondsLeft(ms: Long) = ((ms + 999) / 1000).toInt().coerceAtLeast(0)
+
+    /** More than one new letter at once did not come from typing. */
+    fun isPaste(before: String, after: String) = after.length - before.length > 1
+}
+
+/** Which changes make the rules easier on the user; those ask for a breath first. */
+object Looser {
+    fun shorterWait(old: Int, new: Int) = new < old
+    fun moreInside(old: Int, new: Int) = new > old
+
+    /** [Rules.UNLIMITED] is looser than any number. */
+    fun moreSkips(old: Int, new: Int) = rank(new) > rank(old)
+    private fun rank(skips: Int) = if (skips == Rules.UNLIMITED) Int.MAX_VALUE else skips
+
+    /** Waking an app, or switching a block or the whole pause off. */
+    fun switchedOff(wasOn: Boolean, on: Boolean) = wasOn && !on
+}
+
+/** One warning per pass, a minute before it ends, only while that app is in front. */
+class PassWarning {
+    data class Step(val hide: Boolean = false, val show: String? = null)
+
+    private var shown: String? = null
+    private val warnedUntil = mutableMapOf<String, Long>()
+
+    fun on(pkg: String?, leftMs: Long, minutesInside: Int, now: Long): Step {
+        val ending = leftMs in 1..WARN_MS
+        val hide = shown != null && (pkg != shown || !ending)
+        if (hide) shown = null
+        if (pkg == null || !ending || minutesInside < 2) return Step(hide)
+        val until = now + leftMs
+        // The end of a pass does not move, apart from a few milliseconds between two readings.
+        if (warnedUntil[pkg]?.let { until - it < 5_000 } == true) return Step(hide)
+        warnedUntil[pkg] = until
+        shown = pkg
+        return Step(hide, pkg)
+    }
+
+    companion object { const val WARN_MS = 60_000L }
+}
+
+object Recap {
+    private val time = LocalTime.of(19, 0)
+
+    /** When to show the next recap; [now] itself when this Sunday evening's one is still owed. */
+    fun next(now: LocalDateTime, lastSent: LocalDate?): LocalDateTime {
+        val today = now.toLocalDate()
+        val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+        if (sunday == today && now.toLocalTime() >= time) {
+            return if (lastSent == today) sunday.plusWeeks(1).atTime(time) else now
+        }
+        return sunday.atTime(time)
+    }
+}
+
+data class AppItem(val pkg: String, val label: String, val category: Int = -1, val installedAt: Long = 0)
+
+enum class AppFilter { ALL, ASLEEP, AWAKE, NEW }
+
+/** Changing many apps at once. Locked apps are always awake, so they are never selected or changed. */
+object Batch {
+    fun selectAll(selected: Set<String>, shown: List<AppItem>, locked: Set<String>) =
+        selected + shown.map { it.pkg }.filterNot { it in locked }
+
+    /** True when waking [selected] would make at least one sleeping app awake. */
+    fun wakes(allowed: Set<String>, selected: Collection<String>, locked: Set<String>) =
+        selected.any { it !in locked && it !in allowed }
+
+    fun apply(allowed: Set<String>, selected: Collection<String>, locked: Set<String>, awake: Boolean): Set<String> {
+        val change = selected.filterNot { it in locked }.toSet()
+        return if (awake) allowed + change else allowed - change
+    }
+}
+
+object AppLists {
+    private const val NEW_FOR_MS = 7 * 24 * 3_600_000L
+    private val drawerNames = setOf(
+        "settings", "files", "my files", "calculator", "clock", "calendar", "camera", "gallery", "recorder",
+        "contacts", "weather", "play store",
+    )
+
+    fun drawerDefault(apps: List<AppItem>): Set<String> =
+        apps.filter { it.label.trim().lowercase() in drawerNames }.map { it.pkg }.toSet()
+
+    fun search(apps: List<AppItem>, query: String) =
+        apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+
+    /** The rows on screen for a search and a filter. [isAwake] includes the always-awake apps. */
+    fun shown(apps: List<AppItem>, query: String, filter: AppFilter, isAwake: (String) -> Boolean, isNew: (AppItem) -> Boolean) =
+        search(apps, query).filter {
+            when (filter) {
+                AppFilter.ALL -> true
+                AppFilter.ASLEEP -> !isAwake(it.pkg)
+                AppFilter.AWAKE -> isAwake(it.pkg)
+                AppFilter.NEW -> isNew(it)
+            }
+        }
+
+    fun asleepFirst(apps: List<AppItem>, isAsleep: (String) -> Boolean) =
+        apps.sortedWith(compareBy({ !isAsleep(it.pkg) }, { it.label.lowercase() }))
+
+    fun isNew(app: AppItem, startedAt: Long, now: Long) =
+        startedAt > 0 && app.installedAt > startedAt && now - app.installedAt < NEW_FOR_MS
+}

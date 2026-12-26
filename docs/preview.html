@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Sky, a pause before scrolling</title>
+<meta name="claude:search" content="An interactive phone mock-up of a dot-matrix theme that also puts a calm pause in front of distracting apps. Pick or shuffle six quiet, slow-moving dot wallpapers on black, set their brightness, turn small widgets on and off, tap a sleeping dot-character app icon to try the breathing pause, adjust the waiting time, hold a tiny X to try a hard-to-use skip, and see a sample week of habit data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@900&family=Familjen+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--red:#ff3b30;--soft:#b8b8b8;--line:#333}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#101010;color:#fff;font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:clamp(20px,4vw,48px) max(5vw,16px);display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(28px,6vw,80px);align-items:start}
+h1{font:900 clamp(34px,5vw,52px)/1 Doto,monospace;margin:0 0 12px}
+p{margin:0 0 22px;color:var(--soft);max-width:48ch}h2{font-size:18px;margin:0}
+button,select{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.phone{position:relative;width:100%;aspect-ratio:9/19;border-radius:44px;background:#000;border:9px solid #000;box-shadow:0 0 0 2px #4a4a4a;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#wall{position:absolute;inset:0}
+.home{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:22px 16px 18px}
+.wids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.wids>*{aspect-ratio:1;border-radius:26px;background:#1a1a1a;overflow:hidden;position:relative;padding:0;display:block;width:100%}
+.wids .round{border-radius:50%}
+.wids span{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;font-weight:600}
+.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px}
+.apps button{display:grid;justify-items:center;gap:4px;font-size:13px;padding:0;text-shadow:0 0 5px #000,0 0 5px #000}
+.apps i{position:relative;width:58px;height:58px;border-radius:50%;background:#1a1a1a;display:grid;place-items:center}.apps i>canvas{width:40px;height:40px}.apps u{position:absolute;right:-5px;top:-5px;width:23px;height:23px;border-radius:50%;background:#000;padding:5px}.apps button:hover i{background:#2a2a2a}
+.say{position:absolute;inset:auto 0 0;padding:60px 18px 26px;text-align:center;background:linear-gradient(#0000,#000 32%);display:none}
+.on .say{display:block}.on .home{display:none}
+.say b{display:block;font:900 30px/1.05 Doto,monospace;margin-bottom:6px}.say em{font-style:normal;display:block;margin-bottom:14px;min-height:24px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.btn{min-height:46px;padding:8px 18px;border-radius:99px;border:1.5px solid #777;font-weight:600}
+.btn.main{background:#fff;color:#111;border-color:#fff}
+.dot{display:grid;justify-items:center;gap:4px;width:72px;padding:0;font-size:15px}.dot::before{content:'';width:44px;height:44px;border-radius:50%;background:var(--k)}
+.head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.head div{display:flex;gap:8px;flex-wrap:wrap}
+select{min-height:46px;border:1.5px solid #777;border-radius:99px;padding:0 14px;background:#101010;font-size:16px}
+.walls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:28px}
+.walls button{padding:0;font-weight:600;font-size:14px;text-align:left}
+.walls canvas{aspect-ratio:9/15;height:auto;border-radius:12px;margin-bottom:5px;outline:1px solid #3a3a3a}
+.walls [aria-pressed=true] canvas{outline:3px solid #fff}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.pick button{min-height:44px;padding:6px 16px;border-radius:99px;border:1.5px solid #666;font-weight:600}
+.pick [aria-pressed=true]{background:#fff;color:#111;border-color:#fff}
+label{display:grid;grid-template-columns:1fr auto;padding:8px 0 2px;border-top:1px solid var(--line)}
+output{font-weight:700}input[type=range]{grid-column:1/-1;width:100%;height:34px;accent-color:var(--red);margin:0}
+.small{font-size:14px;margin:12px 0 0}
+#x{position:absolute;right:14px;top:14px;width:46px;height:46px;padding:16px;touch-action:none;z-index:2}#x[hidden]{display:none}
+#code{width:100%;min-height:48px;border-radius:99px;border:1.5px solid #777;background:#111;color:#fff;font:600 18px "Familjen Grotesk",sans-serif;text-align:center}
+.fp{width:92px;height:92px;padding:8px;touch-action:none}.say .row .btn{padding-inline:14px}.say .row .main{flex-basis:auto}
+section{grid-column:1/-1;border-top:1px solid var(--line);padding-top:clamp(28px,4vw,48px)}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px clamp(28px,6vw,80px)}.sp{margin-top:32px}
+.dr{display:grid;grid-template-columns:1fr auto;padding:10px 0}.ds{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.ds i{width:10px;height:10px;border-radius:50%}
+#heat{display:grid;grid-template-columns:88px repeat(7,minmax(0,1fr));align-items:center;font-size:14px;margin-top:10px;max-width:460px}#heat .c{aspect-ratio:1;display:grid;place-items:center}#heat i{aspect-ratio:1;border-radius:50%}
+#tip[aria-pressed=true]{background:#fff;color:#111}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}main{grid-template-columns:minmax(0,1fr)}.phone{max-width:330px;margin:auto}.walls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body><main>
+<div class="phone" id="phone"><canvas id="wall" role="img" aria-label="Dot matrix wallpaper"></canvas>
+<div class="home"><div class="wids" id="wids"></div><div class="apps" id="apps"></div></div>
+<button id="x" hidden aria-label="Skip the wait: press and hold for 3 seconds"><canvas></canvas></button><div class="say" aria-live="polite"><b id="big"></b><em id="sub"></em><div class="row" id="acts"></div></div></div>
+<div><h1>Every dot is a small win</h1>
+<p>Sleeping apps make you pause first. Tap one to try it. Each time you turn back, your sky, moon and counters gain dots.</p>
+<div class="head"><h2>Wallpapers</h2><div><button class="btn main" id="shuf">Shuffle now</button><select id="when" aria-label="Shuffle automatically"><option value="0">Shuffle: only by hand</option><option value="1">Shuffle: every unlock</option><option value="2">Shuffle: every day</option><option value="3">Shuffle: every turn back</option></select></div></div>
+<div class="walls" id="walls"></div>
+<label for="glow" style="margin:-10px 0 24px">Wallpaper brightness<output id="o-glow"></output><input id="glow" type="range" min="10" max="100" step="5"></label>
+<div class="head"><h2>Widgets on your home screen</h2></div><div class="pick" id="pick"></div>
+<div class="head"><h2>Pause rules</h2></div>
+<label for="base">First pause of the day<output id="o-base"></output><input id="base" type="range" min="5" max="60" step="5"></label>
+<label for="step">Extra wait on each later visit<output id="o-step"></output><input id="step" type="range" min="0" max="60" step="5"></label>
+<label for="mins">Time inside before it asks again<output id="o-mins"></output><input id="mins" type="range" min="1" max="30"></label>
+<label for="skips">Skips allowed<output id="o-skips"></output><input id="skips" type="range" min="0" max="5"></label>
+<p class="small">The counts are samples. The Nothing clock here is only a stand-in for Nothing's own widgets.</p></div>
+<section><h1>What your week shows</h1><p>Sample week. Anything you do in this preview is added to it. In the real app, this stays on your phone.</p>
+<div class="cols"><div><h2>What happened at each pause</h2><div id="out"></div><h2 class="sp">Why you skipped</h2><div id="why"></div></div>
+<div><h2>When you reach for sleeping apps</h2><div id="heat"></div><h2 class="sp">One small change to try</h2><p>In this sample, the busiest time is after 10 pm, and the top reason for skipping is "Just bored".</p><button class="btn" id="tip"></button></div></div></section>
+</main><script>{
+const $=i=>document.getElementById(i),TAU=Math.PI*2,rnd=i=>{const x=Math.sin(i*127.1+3.7)*43758.5453;return x-Math.floor(x)},cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let S={glow:50,wall:'stars',when:'3',base:10,step:10,mins:5,visits:0,lit:[0,1,0,2,1,0,0],week:[3,5,2,6,4,7,7],went:17,why:[5,3,1],used:0,skips:2,night:0,heat:[[1,1,0,1,1,1,1],[1,1,1,2,1,2,1],[1,2,1,1,1,2,2],[2,2,1,3,2,3,2],[3,3,2,3,3,4,2]],on:['nothing','count','week','sky']};
+const MOOD=[['Calm','#ffffff'],['So-so','#8d8d8d'],['Heavy','#ff3b30']];
+const C=[[.12,.42],[.2,.28],[.34,.2],[.5,.22],[.64,.32],[.74,.45],[.84,.34],[.9,.2],[.82,.55],[.62,.64],[.4,.64],[.22,.56]];
+const seg=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],k=cl(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy));return Math.hypot(x-a[0]-k*dx,y-a[1]-k*dy)};
+const BOAT=['0001000','0011000','0111000','0001000','2222222','0222220'];
+// each scene: (u 0..1, v in widths, H height, cell x, cell y, t, breath, lit, pitch) -> brightness, negative = red, 0 = empty
+const star=(x,y,t,k)=>rnd(x*31+y*57)>k?.3+.2*Math.sin(t*.3+x+y):0;
+const SC={
+stars:['Stars',(u,v,H,x,y,t,b,L,q)=>{const s=Math.min(.9,H*.75),oy=H>1.4?H*.46:H*.08,n=Math.min(L.length,12);for(let i=0;i<12;i++){const far=Math.abs(Math.floor(((C[i][0]-.5)*s+.5)/q)-x)+Math.abs(Math.floor((C[i][1]*s+oy)/q)-y),z=i<n?(L[i]==2?-.9:L[i]==1?.6:1):.35;if(far==0)return z;if(far==1&&i<n)return z*.4}return star(x,y,t,.988)}],
+moon:['Moon',(u,v,H,x,y,t,b,L,q)=>{const R=.25+.015*b,dx=(u-.5)/R,dy=(v-H*(H>1.8?.58:.5))/R,d=Math.hypot(dx,dy);if(d>1){const a=t*.12;return Math.floor((.5+.36*Math.cos(a))/q)==x&&Math.floor((H*(H>1.8?.58:.5)+.36*Math.sin(a))/q)==y?-.9:star(x,y,t,.994)}
+ const e=Math.sqrt(1-dy*dy),p=Math.min(L.length,12)/12,k=e*(1-2*p);return dx<k?0:.35+.55*cl((dx-k)/1.1)}],
+waves:['Paper boat',(u,v,H,x,y,t,b,L,q)=>{const w=k=>H*(.62+k*.07)+.014*Math.sin(u*6+t*(.35-k*.06)+k*2)-b*.012;const bx=Math.round((.5+.08*Math.sin(t*.08))/q),by=Math.floor((H*.62+.014*Math.sin(bx*q*6+t*.35)-b*.012)/q);const r=BOAT[Math.floor((y-by+12)/2)],c=r&&r[Math.floor((x-bx+7)/2)];if(c=='1')return .85;if(c=='2')return -.8;for(let k=0;k<3;k++)if(Math.floor(w(k)/q)==y)return .6-k*.13;return 0}],
+rain:['Rain',(u,v,H,x,y,t,b,L,q)=>{if(rnd(x+5)<.7)return 0;const p=(t*(.07+rnd(x)*.08)+rnd(x*3)*3)%(H+.3),d=p-v;if(d<0||d>.18)return 0;const k=1-d/.18;return .85*k*k}],
+peaks:['Peaks',(u,v,H,x,y,t,b,L,q)=>{const m=(k,a,f)=>H*k-a*Math.abs(Math.sin(u*f+k*9))-a*.3*Math.sin(u*f*2.7),f=m(.8,.12,4),n=m(.7,.2,3),r=z=>y-Math.floor(z/q);if(r(f)==0)return .85;if(v>f)return r(f)<5&&(x+y)%2==0?.42-r(f)*.06:0;if(r(n)==0)return .5;if(v>n)return 0;return Math.hypot(u-.66,v-H*.5+b*.015)<.085?-.75:star(x,y,t,.994)}],
+planet:['Planet',(u,v,H,x,y,t,b,L,q)=>{const R=.2+.012*b,dx=(u-.5)/R,dy=(v-H*(H>1.8?.57:.5))/R,d=Math.hypot(dx,dy),a=-.4,rx=dx*Math.cos(a)-dy*Math.sin(a),ry=dx*Math.sin(a)+dy*Math.cos(a),e=Math.hypot(rx/1.9,ry/.45);if(Math.abs(e-1)<.085&&(ry>0||d>1.1))return .7;if(d<1)return cl(.5-dx*.4-dy*.4,.08,.9);return star(x,y,t,.993)}]};
+const fit=cv=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),W=Math.round(r.width*d),H=Math.round(r.height*d);if(!W||!H)return;if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,r.width,r.height);return[c,r.width,r.height]};
+const spot=(c,x,y,r,k)=>{c.fillStyle=k;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()};
+const scene=(cv,k,cols,t,b,L,bg,G=100)=>{const f=fit(cv);if(!f)return;const[c,w,h]=f,p=w/cols,rows=Math.ceil(h/p),q=1/cols;if(bg){c.fillStyle=bg;c.fillRect(0,0,w,h)}for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const z=SC[k][1]((x+.5)*q,(y+.5)*q,h/w,x,y,t,b,L,q),a=Math.abs(z);if(a<.04)continue;const g=G/100;c.globalAlpha=cl(Math.pow(a,.8)*(.55+.6*g));spot(c,(x+.5)*p,(y+.5)*p,p*(.2+(.1+.16*g)*a),z<0?'#ff5a50':'#fff');c.globalAlpha=1}};
+const D=['01110100011001110101110011000101110','00100011000010000100001000010001110','01110100010000100010001000100011111','11111000100010000010000011000101110','00010001100101010010111110001000010','11111100001111000001000011000101110','00110010001000011110100011000101110','11111000010001000100010000100001000','01110100011000101110100011000101110','01110100011000101111000010001001100'];
+const W={
+nothing:['Nothing clock',cv=>{const f=fit(cv);if(!f)return;const[c,w]=f,d=new Date(),m=w/2,hand=(a,l,k,z)=>{c.strokeStyle=k;c.lineWidth=z;c.lineCap='round';c.beginPath();c.moveTo(m,m);c.lineTo(m+l*Math.sin(a),m-l*Math.cos(a));c.stroke()};hand((d.getHours()%12+d.getMinutes()/60)/12*TAU,w*.24,'#fff',9);hand(d.getMinutes()/60*TAU,w*.36,'#9a9a9a',9);const s=(d.getSeconds()+d.getMilliseconds()/1000)/60*TAU;spot(c,m+w*.4*Math.sin(s),m-w*.4*Math.cos(s),5,'#ff3b30')}],
+count:['Turned back today',cv=>{const f=fit(cv);if(!f)return;const[c,w]=f,s=String(S.lit.length),n=s.length*6-1,p=w/16,ox=(w-n*p)/2+p/2,oy=p*3;for(let y=0;y<7;y++)for(let i=0;i<s.length;i++)for(let x=0;x<5;x++){const o=D[s[i]][y*5+x]=='1';spot(c,ox+(i*6+x)*p,oy+y*p,p*(o?.43:.12),o?'#fff':'#666')}},'turned back'],
+week:['This week',cv=>{const f=fit(cv);if(!f)return;const[c,w]=f,p=w/10;S.week.forEach((v,i)=>{for(let j=0;j<7;j++){const o=j<v;spot(c,p*(2+i),p*(7.4-j),p*(o?.36:.11),o?(i==6?'#ff3b30':'#fff'):'#777')}})},'this week'],
+sky:['Growing sky',(cv,t,b)=>scene(cv,'stars',24,t,b,S.lit)],
+breathe:['One-minute breath',(cv,t)=>{const f=fit(cv);if(!f)return;const[c,w]=f,p=w/17,b=.5+.5*Math.sin(t*.7);for(let y=0;y<17;y++)for(let x=0;x<17;x++){const d=Math.hypot(x-8,y-8);if(d<7.6){const o=d<2.5+b*4;spot(c,(x+.5)*p,(y+.5)*p,p*(o?.38:.12),o?'#fff':'#666')}}}]};
+const ICON={
+Messages:['.............','..111111111..','.11111111111.','.11111111111.','.111.111.111.','.111.111.111.','.11111111111.','.111.111.111.','.1111...1111.','..111111111..','...11........','..11.........','.............'],
+Phone:['.............','..111111111..','.11111111111.','.111.....111.','.11..111..11.','.....111.....','...1111111...','..111111111..','..11.111.11..','..111111111..','..111...111..','..111111111..','.............'],
+Maps:['....11111....','...1111111...','..111111111..','..11.111.11..','..11.111.11..','..111111111..','..111...111..','...1111111...','....11111....','.....111.....','.....111.....','......1......','...3333333...'],
+TikTok:['........11...','........11...','........111..','........1111.','........11.1.','........11.1.','..11111111...','.111111111...','.1..111..1...','.111111111...','.1111.1111...','..1111111....','.............'],
+YouTube:['...1.....1...','....1...1....','.....1.1.....','.11111111111.','.11111111111.','.11111111111.','.11...1...11.','.11111111111.','.11111.11111.','.11111111111.','.11111111111.','..11.....11..','.............'],
+Browser:['....11111....','..113331111..','.11333331111.','.11133111111.','1111111111111','11...111...11','1111111111111','111111.111111','1111111111133','.11111111333.','.13311111133.','..133111111..','....11111....']};
+const ZZ=['1111','..1.','.1..','1111'];
+const bits=(cv,g,cols)=>{const f=fit(cv);if(!f)return;const[c,w]=f,n=g[0].length,p=w/n;g.forEach((r,y)=>[...r].forEach((k,x)=>{if(cols[k])spot(c,(x+.5)*p,(y+.5)*p,p*.44,cols[k])}))};
+const icons=()=>document.querySelectorAll('.apps button').forEach(e=>{const[a,z]=e.querySelectorAll('canvas');bits(a,ICON[e.dataset.n],{1:z?'#c9c9c9':'#fff',3:'#6b6b6b'});if(z)bits(z,ZZ,{1:'#ff3b30'})});
+let gate=null,last=0;const late=()=>{const h=new Date().getHours();return h>=22||h<4},wait=v=>Math.min(300,S.base+S.step*(v-1)+(late()?S.night:0)),phone=$('phone');
+const XG=['1...1','.1.1.','..1..','.1.1.','1...1'],FP=['...11111...','..1.....1..','.1..111..1.','1..1...1..1','1.1..1..1.1','1.1.1.1.1.1','1.1.1.1.1.1','..1.1.1.1.1','.1..1.1.1..','...1..1..1.','..1..1..1..'],WHY=['Just bored','Need something','Urgent'];
+let holds=[];
+const fill=(cv,g,f,k)=>{let n=0;const tot=g.join('').replace(/\./g,'').length;bits(cv,g.map(r=>[...r].map(q=>q=='1'?(n++<f*tot?'2':'1'):'.').join('')),{1:k,2:'#ff3b30'})};
+// press and hold: letting go early starts again from zero
+const hold=(el,ms,g,k,done)=>{const h={el,g,k,ms,at:0,done},go=e=>{if(e.type=='keydown'&&!/^( |Enter)$/.test(e.key))return;e.preventDefault();if(!h.at)h.at=performance.now()},no=()=>{h.at=0};for(const q of['pointerdown','keydown'])el.addEventListener(q,go);for(const q of['pointerup','pointerleave','pointercancel','keyup','blur'])el.addEventListener(q,no);el.addEventListener('contextmenu',e=>e.preventDefault());holds=holds.filter(q=>q.el.isConnected);holds.push(h)};
+const block=()=>{const h=new Date().getHours();return h>=22||h<4?4:h<10?0:h<14?1:h<18?2:3};
+const breathUI=()=>show('Breathe in','',btn('Turn back now',mood,'btn main'));
+const resume=()=>{gate.phase='breathe';gate.end=performance.now()+gate.left;breathUI()};
+const skip=()=>{gate.left=Math.max(0,gate.end-performance.now());gate.phase='skip';const s=Math.ceil(gate.left/1000),n=S.skips-S.used;if(n<1){show('No skips left','They come back tomorrow.',btn('Keep waiting',resume,'btn main'));return}
+ show('Why skip?',s<25?'Only '+s+' s left. Waiting is faster than this.':n+(n==1?' skip':' skips')+' left today.',...WHY.map((w,i)=>btn(w,()=>code(i))),btn('Keep waiting',resume,'btn main'))};
+const code=(why,bad)=>{const A='abcdefghjkmnpqrstuvwxyz23456789',c=Array.from({length:10},()=>A[Math.floor(Math.random()*A.length)]).join(''),i=document.createElement('input');i.id='code';i.autocomplete='off';i.autocapitalize='none';i.spellcheck=false;i.maxLength=10;i.ariaLabel='Type the code shown';i.onpaste=e=>e.preventDefault();i.oninput=()=>{const v=i.value.toLowerCase();if(!c.startsWith(v))code(why,1);else if(v==c)finger(why)};show(c,bad?'Wrong letter, so here is a new code.':'Type this code. It is new every time.',i,btn('Keep waiting',resume,'btn main'));i.focus()};
+const finger=why=>{const f=btn('',()=>{},'fp');f.ariaLabel='Hold to scan fingerprint (demo)';f.innerHTML='<canvas></canvas>';show('Fingerprint','Hold to scan. This is only a demo.',f,btn('Keep waiting',resume,'btn main'));hold(f,1500,FP,'#fff',()=>{const app=gate.app;S.used++;S.why[why]++;S.heat[block()][6]++;gate.phase='open';show(app+' is open','Skip saved to your data. It asks again after '+S.mins+' min.',btn('Back to home',close,'btn main'))})};
+function data(){const s=S.why.reduce((a,b)=>a+b),d=S.week.reduce((a,b)=>a+b),dots=(n,k)=>'<div class="ds">'+('<i style="background:'+k+'"></i>').repeat(n)+'</div>',row=(l,n,k)=>'<div class="dr"><span>'+l+'</span><b>'+n+'</b>'+dots(n,k)+'</div>';
+ $('out').innerHTML=row('Turned back',d,'#fff')+row('Waited, then went in',S.went,'#8d8d8d')+row('Skipped the wait',s,'#ff3b30');$('why').innerHTML=WHY.map((w,i)=>row(w,S.why[i],'#ff3b30')).join('');
+ const now=new Date().getDay(),D7='SMTWTFS',mx=Math.max(...S.heat.flat());$('heat').innerHTML='<span></span>'+[1,2,3,4,5,6,7].map(i=>'<span class="c">'+D7[(now+i)%7]+'</span>').join('')+['Morning','Midday','Afternoon','Evening','After 10 pm'].map((l,r)=>'<span>'+l+'</span>'+S.heat[r].map(v=>'<span class="c"><i style="width:'+(v?14+46*v/mx:6)+'%;background:'+(r==4?'#ff3b30':'#fff')+'"></i></span>').join('')).join('');
+ $('tip').textContent=S.night?'Added: 30 s more after 10 pm':'Add 30 s after 10 pm';$('tip').setAttribute('aria-pressed',!!S.night)}
+const btn=(txt,fn,cls='btn')=>{const e=document.createElement('button');e.className=cls;e.textContent=txt;e.onclick=fn;return e};
+const show=(big,sub,...bs)=>{$('big').textContent=big;$('sub').textContent=sub;$('acts').replaceChildren(...bs)};
+const close=()=>{gate=null;phone.classList.remove('on');ui()};
+const shuffle=()=>{const k=Object.keys(SC).filter(x=>x!=S.wall);S.wall=k[Math.floor(Math.random()*k.length)];ui()};
+const choose=app=>{gate.phase='choose';show('Still want it?',app+' is one tap away. Either answer is fine.',btn('Turn back',mood,'btn main'),btn('Go in, '+S.mins+' min',()=>{S.went++;S.heat[block()][6]++;show(app+' is open','It asks again after '+S.mins+' min.',btn('Back to home',close,'btn main'))}))};
+const mood=()=>{gate={phase:'mood'};show('How do you feel?','One tap. It colours your new dot.',...MOOD.map(([n,k],i)=>{const e=btn(n,()=>{if(S.lit.length>=12)S.lit=[];S.lit.push(i);S.week[6]++;S.heat[block()][6]++;if(S.when=='3')shuffle();close()},'dot');e.style.setProperty('--k',k);return e}))};
+const open=(app,ok)=>{phone.classList.add('on');if(ok){gate={phase:'free'};show(app+' opens','No pause for this one.',btn('Back to home',close,'btn main'));return}S.visits++;const n=performance.now();gate={app,phase:'breathe',t0:n,end:n+wait(S.visits)*1000};breathUI()};
+[['Messages',1],['Phone',1],['Maps',1],['TikTok',0],['YouTube',0],['Browser',0]].forEach(([n,ok])=>{const e=btn('',()=>open(n,ok),ok?'':'wait');e.dataset.n=n;e.innerHTML='<i><canvas aria-hidden="true"></canvas>'+(ok?'':'<u><canvas aria-hidden="true"></canvas></u>')+'</i>'+n;$('apps').append(e)});
+Object.entries(SC).forEach(([k,a])=>{const e=btn('',()=>{S.wall=k;ui()},'');e.dataset.k=k;e.innerHTML='<canvas></canvas>'+a[0];$('walls').append(e)});
+Object.entries(W).forEach(([k,a])=>{const e=btn(a[0],()=>{S.on=S.on.includes(k)?S.on.filter(x=>x!=k):[...S.on,k].slice(-4);wids();ui()},'');e.dataset.k=k;$('pick').append(e)});
+function wids(){$('wids').replaceChildren(...S.on.map(k=>{const e=document.createElement('div');e.dataset.k=k;if(k=='nothing'||k=='breathe')e.className='round';e.innerHTML='<canvas role="img" aria-label="'+W[k][0]+'"></canvas>'+(W[k][2]?'<span>'+W[k][2]+'</span>':'');return e}))}
+function ui(){for(const k of['glow','base','step','mins','skips']){$(k).value=S[k];$('o-'+k).textContent=S[k]+(k=='mins'?' min':k=='glow'?'%':k=='skips'?' a day':' s')}$('when').value=S.when;
+ document.querySelectorAll('#walls button').forEach(e=>{e.setAttribute('aria-pressed',e.dataset.k==S.wall);scene(e.firstChild,e.dataset.k,32,4,.3,[0,1,0,2,1,0,0,1],'#000')});
+ document.querySelectorAll('#pick button').forEach(e=>e.setAttribute('aria-pressed',S.on.includes(e.dataset.k)));icons();data();draw()}
+for(const k of['glow','base','step','mins','skips'])$(k).oninput=e=>{S[k]=+e.target.value;ui()};
+$('when').onchange=e=>{S.when=e.target.value};$('shuf').onclick=shuffle;$('tip').onclick=()=>{S.night=S.night?0:30;ui()};hold($('x'),3000,XG,'#8a8a8a',skip);
+function draw(){const n=performance.now();$('x').hidden=!(gate&&gate.phase=='breathe');for(const h of holds){if(!h.el.isConnected||h.el.hidden){h.at=0;continue}const q=h.at?(n-h.at)/h.ms:0;fill(h.el.firstChild,h.g,q,h.k);if(q>=1){h.at=0;h.done()}}const t=still?4:n/1000;let b=.3;if(gate&&gate.phase=='breathe'){const e=(n-gate.t0)/1000%10;b=e<4?e/4:1-(e-4)/6;b=b*b*(3-2*b)*1.6;const w=e<4?'Breathe in':'Breathe out';if($('big').textContent!=w)$('big').textContent=w;$('sub').textContent=Math.max(0,Math.ceil((gate.end-n)/1000))+' s';if(n>=gate.end)choose(gate.app)}
+ scene($('wall'),S.wall,50,t,b,S.lit,'#000',S.glow);if(!gate)for(const e of $('wids').children)W[e.dataset.k][1](e.firstChild,t,b)}
+const loop=n=>{if(n-last>40){last=n;draw()}requestAnimationFrame(loop)};
+const start=d=>{if(d&&d.S&&SC[d.S.wall])S={...S,...d.S};wids();ui();requestAnimationFrame(loop)};
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+addEventListener('resize',ui);
+}</script></body></html>

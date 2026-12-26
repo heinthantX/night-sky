@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.NightSky.Home">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
+</resources>

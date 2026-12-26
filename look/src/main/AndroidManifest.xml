@@ -1,0 +1,90 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
+    </queries>
+    <application>
+        <provider
+            android:name="app.nightsky.look.LookInit"
+            android:authorities="${applicationId}.look"
+            android:exported="false" />
+
+        <service
+            android:name="app.nightsky.look.SkyWallpaper"
+            android:exported="true"
+            android:label="@string/look_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/look_wallpaper" />
+        </service>
+
+        <receiver android:name="app.nightsky.look.CountWidget" android:exported="false" android:label="@string/look_widget_count">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_count" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.WeekWidget" android:exported="false" android:label="@string/look_widget_week">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_week" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.SkyViewWidget" android:exported="false" android:label="@string/look_widget_sky">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_sky" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.BreatheWidget" android:exported="false" android:label="@string/look_widget_breathe">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_breathe" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.DrawerWidget" android:exported="false" android:label="@string/look_widget_drawer">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_drawer" />
+        </receiver>
+
+        <receiver android:name="app.nightsky.look.RefreshReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name="app.nightsky.look.BreatheActivity"
+            android:exported="false"
+            android:label="@string/look_widget_breathe"
+            android:taskAffinity="app.nightsky.breathe"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <activity
+            android:name="app.nightsky.look.IconPackActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/look_icon_pack"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.novalauncher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

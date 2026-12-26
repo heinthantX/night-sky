@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.NightSky" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">#FF3B30</item>
+    </style>
+</resources>
