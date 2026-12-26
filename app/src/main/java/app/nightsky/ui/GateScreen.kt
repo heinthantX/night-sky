@@ -92,7 +92,7 @@ fun GateScreen(a: GateActivity) {
         if (a.step == Step.BREATHE) SkipButton(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp), a::startSkip)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.2f to Color.Black, 1f to Color.Black))
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.12f to Color.Black, 1f to Color.Black))
                 .navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 60.dp, bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
