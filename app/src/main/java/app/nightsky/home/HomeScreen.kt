@@ -1,5 +1,16 @@
 package app.nightsky.home
 
+import kotlinx.coroutines.delay
+import app.nightsky.core.Spot
+import app.nightsky.core.Link
+import app.nightsky.core.HomePages
+import app.nightsky.core.Grid
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.border
 import android.appwidget.AppWidgetHost
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -21,7 +32,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +72,7 @@ import app.nightsky.core.HomePage
 import app.nightsky.look.Look
 import app.nightsky.ui.LineButton
 import app.nightsky.ui.LetterRail
+import app.nightsky.ui.Menu
 import app.nightsky.ui.RailWidth
 import app.nightsky.ui.Note
 import app.nightsky.ui.SearchBox
@@ -111,12 +122,70 @@ fun HomeScreen(gate: Gate, resumes: Int, wanted: Wanted, widgets: AppWidgetHost,
     LaunchedEffect(rev, resumes) { withContext(Dispatchers.IO) { Shortcuts.syncPins(context, gate.settings) } }
     val edited = pages.firstOrNull { it.id == editing }
 
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (all) 0.92f else if (edited != null) 0.7f else shade)).safeDrawingPadding()) {
+    val drag = remember { HomeDrag() }
+    val touch = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val phone = remember(apps) { apps.orEmpty().mapTo(HashSet()) { it.pkg } }
+    fun here(entry: String) = Link.ofEntry(entry).pkg in phone
+    val aim by remember(pages, docked, phone) {
+        derivedStateOf {
+            val page = pages.getOrNull(pager.currentPage).takeIf { !pager.isScrollInProgress }
+            drag.aim(page, page?.apps.orEmpty().filter(::here), docked.filter(::here), with(density) { GridGap.toPx() }) { HomeWidgets.slots(context, it) }
+        }
+    }
+    fun drop(held: Held, to: Aim?) {
+        val s = gate.settings
+        when (held) {
+            is Held.App -> {
+                val land = to as? Aim.Apps
+                if (land == null && (to != Aim.Bin || held.from == null)) return
+                val (p, d) = HomePages.drop(s.homePages, s.dock, held.item.entry, held.from, land?.spot, land?.index ?: 0, ::here)
+                // The new place is saved first, so nothing gets lost in between.
+                if (land?.spot == Spot.Bottom && d != s.dock) s.dock = d
+                if (p != s.homePages) s.homePages = p
+                if (d != s.dock) s.dock = d
+            }
+            is Held.Widget -> when (to) {
+                is Aim.Cell -> HomeWidgets.move(context, held.page, to.page, to.slot)
+                Aim.Bin -> HomeWidgets.save(context, held.page, Grid.remove(HomeWidgets.slots(context, held.page), held.slot.id))
+                else -> Unit
+            }
+        }
+    }
+    SideEffect {
+        drag.released = { held, moved ->
+            if (moved) {
+                drop(held, aim)
+                scope.launch { repeat(2) { withFrameNanos { } }; drag.end() }
+            } else if (held is Held.Widget) editing = held.page
+        }
+    }
+    LaunchedEffect(drag.moving) { if (drag.moving) all = false }
+    LaunchedEffect(aim) { if (aim != null) touch.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    // Held at the side of the screen, the next page comes, and then the next.
+    val side by remember(pages.size, density) {
+        val edge = with(density) { 24.dp.toPx() }
+        derivedStateOf {
+            if (!drag.moving || drag.at.y !in drag.pages.top..drag.pages.bottom || drag.bin.contains(drag.at)) 0
+            else if (drag.at.x < drag.pages.left + edge) -1 else if (drag.at.x > drag.pages.right - edge) 1 else 0
+        }
+    }
+    LaunchedEffect(side) {
+        while (side != 0) {
+            delay(450)
+            val next = pager.currentPage + side
+            if (next !in pages.indices) break
+            pager.animateScrollToPage(next)
+            delay(350)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (all) 0.92f else if (edited != null) 0.7f else shade)).safeDrawingPadding().onPlaced { drag.home = it }.follows(drag)) {
         if (edited != null) PageEdit(gate, edited, apps, widgets, resumes, ::done)
-        else if (all) AllApps(gate, apps, rev) { all = false }
+        else if (all) AllApps(gate, apps, rev, drag) { all = false }
         else Column(Modifier.fillMaxSize()) {
-            HorizontalPager(pager, Modifier.weight(1f)) { i ->
-                pages.getOrNull(i)?.let { PageView(gate, it, i == 0, apps, looks, resumes, rev, widgets, { editing = it.id }) { all = true } }
+            HorizontalPager(pager, Modifier.weight(1f).onGloballyPositioned { drag.pages = drag.bounds(it) }) { i ->
+                pages.getOrNull(i)?.let { PageView(gate, it, i == 0, i == pager.currentPage, apps, looks, resumes, rev, widgets, drag, aim, { editing = it.id }) { all = true } }
             }
             if (remember(rev) { gate.settings.swipeTip }) remember(resumes) { FullTheme.swiper(context) }?.let {
                 Box(Modifier.padding(horizontal = 16.dp)) { SwipeTip(it) { gate.settings.swipeTip = false } }
@@ -127,28 +196,42 @@ fun HomeScreen(gate: Gate, resumes: Int, wanted: Wanted, widgets: AppWidgetHost,
                 }
                 LineButton(stringResource(R.string.all_apps)) { all = true }
             }
-            if (dock.isNotEmpty()) Dock(gate, dock, rev)
+            val shown = drag.preview(dock, Spot.Bottom, aim)
+            if (shown.isNotEmpty() || drag.moving && drag.held is Held.App) Dock(gate, shown, rev, drag, aim)
         }
+        drag.menu?.let { m ->
+            key(m) {
+                Box(Modifier.offset { m.at.topLeft.round() }.size(with(density) { m.at.size.toDpSize() })) {
+                    AppMenu(gate, m.item, m.from, drag, { editing = (m.from as? Spot.Page)?.id }) { if (drag.menu === m) drag.menu = null }
+                }
+            }
+        }
+        Carried(gate, drag)
+        Bin(drag, aim)
     }
 }
 
-/** The apps that stay at the bottom of every page. */
+/** The apps that stay at the bottom of every page. Empty, it shows while something is carried that could stay there. */
 @Composable
-private fun Dock(gate: Gate, items: List<HomeItem>, rev: Long) {
+private fun Dock(gate: Gate, items: List<HomeItem>, rev: Long, drag: HomeDrag, aim: Aim?) {
     val context = LocalContext.current
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp), Arrangement.SpaceEvenly) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp).heightIn(min = 60.dp)
+            .onGloballyPositioned { drag.bottom = Strip(drag.bounds(it), items.size) }
+            .then(if (items.isEmpty()) Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape) else Modifier),
+        Arrangement.SpaceEvenly, Alignment.CenterVertically,
+    ) {
+        if (items.isEmpty()) Text(stringResource(R.string.drag_dock))
         items.forEach { item ->
             key(item.entry) {
-                var menu by remember { mutableStateOf(false) }
+                var here by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 val hold = stringResource(R.string.options)
                 Box(
-                    Modifier.size(60.dp).combinedClickable(onLongClickLabel = hold, onLongClick = { menu = true }) { item.open(context) }
+                    Modifier.size(60.dp).glide(drag.moving).onPlaced { here = it }.alpha(if (drag.isHeld(item.entry, Spot.Bottom, aim)) 0.25f else 1f)
+                        .combinedClickable(onLongClickLabel = hold, onLongClick = { drag.holdApp(item, Spot.Bottom, here) }) { item.open(context) }
                         .semantics { contentDescription = item.label; role = Role.Button },
                     Alignment.Center,
-                ) {
-                    ItemIcon(item, remember(rev) { gate.isAsleep(item.app.pkg) }, 52)
-                    AppMenu(gate, item, menu, docked = true) { menu = false }
-                }
+                ) { ItemIcon(item, remember(rev, item) { gate.isAsleep(item.app.pkg) }, 52) }
             }
         }
     }
@@ -212,38 +295,51 @@ private fun PageDots(names: List<String>, current: Int, go: (Int) -> Unit) = Box
 
 @Composable
 private fun PageView(
-    gate: Gate, page: HomePage, first: Boolean, apps: List<AppItem>?, looks: Map<String, ShortcutLook>, resumes: Int, rev: Long,
-    widgets: AppWidgetHost, edit: () -> Unit, openAll: () -> Unit,
+    gate: Gate, page: HomePage, first: Boolean, current: Boolean, apps: List<AppItem>?, looks: Map<String, ShortcutLook>, resumes: Int, rev: Long,
+    widgets: AppWidgetHost, drag: HomeDrag, aim: Aim?, edit: () -> Unit, openAll: () -> Unit,
 ) {
     val context = LocalContext.current
     val pull = rememberPull(up = openAll) { Phone.openNotifications(context) }
     val touch = LocalHapticFeedback.current
     var menuAt by remember { mutableStateOf<Offset?>(null) }
-    val change by rememberUpdatedState(edit)
+    val scroll = rememberScrollState()
+    var content by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val spot = remember(page.id) { Spot.Page(page.id) }
+    // A page longer than the screen follows what is carried to its top or bottom.
+    val zone = with(LocalDensity.current) { 48.dp.toPx() }
+    val pace by remember(zone, current) {
+        derivedStateOf {
+            val y = drag.at.y
+            if (!drag.moving || !current) 0f
+            else if (y > drag.pages.bottom - zone && y < drag.pages.bottom) 12f
+            else if (y > drag.bin.bottom && y < drag.bin.bottom + zone) -12f else 0f
+        }
+    }
+    LaunchedEffect(pace) { while (pace != 0f && withFrameNanos { scroll.dispatchRawDelta(pace) } != 0f) Unit }
     BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(pull)) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+            Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight)
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = { if (gate.settings.doubleTapOff && ScreenOff.allowed(context)) ScreenOff.start(context) },
                         onLongPress = { touch.performHapticFeedback(HapticFeedbackType.LongPress); menuAt = it },
                     )
-                }.padding(horizontal = 24.dp, vertical = 20.dp),
+                }.padding(horizontal = 24.dp, vertical = 20.dp).onPlaced { content = it },
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (first) Clock(remember(rev) { gate.settings.clockFace })
             else Text(page.name, style = MaterialTheme.typography.headlineLarge.copy(shadow = OnPicture))
             Spacer(Modifier.height(12.dp))
-            PageWidgets(widgets, page.id, resumes) { change() }
+            PageWidgets(widgets, page.id, resumes, drag, aim)
             Spacer(Modifier.weight(1f))
-            val shown = page.apps.mapNotNull { HomeItem.of(it, apps, looks) }
+            val shown = drag.preview(page.apps.mapNotNull { HomeItem.of(it, apps, looks) }, spot, aim)
             if (apps != null && shown.isEmpty()) Note(stringResource(R.string.page_empty))
-            shown.forEach { item ->
-                key(item.entry) {
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        AppLine(item, remember(rev) { gate.isAsleep(item.app.pkg) }, stringResource(R.string.options), { menu = true })
-                        AppMenu(gate, item, menu, page, edit = edit) { menu = false }
+            Column(Modifier.fillMaxWidth().onGloballyPositioned { drag.lines[page.id] = Strip(drag.bounds(it), shown.size) }) {
+                shown.forEach { item ->
+                    key(item.entry) {
+                        Box(Modifier.padding(vertical = 3.dp).glide(drag.moving) { content }.alpha(if (drag.isHeld(item.entry, spot, aim)) 0.25f else 1f)) {
+                            AppLine(item, remember(rev, item) { gate.isAsleep(item.app.pkg) }, drag, spot)
+                        }
                     }
                 }
             }
@@ -260,7 +356,7 @@ private fun PageMenu(page: HomePage, edit: () -> Unit, close: () -> Unit) {
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(press) { if (first) first = false else close() }
     fun open(intent: Intent) { close(); context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    DropdownMenu(true, close) {
+    Menu(true, close) {
         DropdownMenuItem({ Text(stringResource(R.string.page_edit)) }, { close(); edit() })
         DropdownMenuItem({ Text(stringResource(R.string.widget_add)) }, { close(); addWidget(context, page.id) })
         DropdownMenuItem({ Text(stringResource(R.string.menu_look)) }, { open(Intent(context, MainActivity::class.java).setAction("app.nightsky.LOOK")) })
@@ -293,12 +389,14 @@ private fun rememberPull(up: () -> Unit = {}, down: () -> Unit): NestedScrollCon
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppLine(item: HomeItem, asleep: Boolean, holdLabel: String, hold: () -> Unit, opened: () -> Unit = {}) {
+private fun AppLine(item: HomeItem, asleep: Boolean, drag: HomeDrag, from: Spot?, opened: () -> Unit = {}) {
     val context = LocalContext.current
+    var here by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).combinedClickable(
-            onLongClickLabel = holdLabel, onLongClick = hold,
-        ) { item.open(context); opened() },
+        // On a page only the icon and the name are the app; the space beside them is an empty place, so a stray tap opens nothing.
+        (if (from == null) Modifier.fillMaxWidth() else Modifier).heightIn(min = 60.dp).onPlaced { here = it }.combinedClickable(
+            onLongClickLabel = stringResource(R.string.options), onLongClick = { drag.holdApp(item, from, here) },
+        ) { item.open(context); opened() }.padding(end = if (from == null) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ItemIcon(item, asleep, 44)
@@ -308,7 +406,7 @@ private fun AppLine(item: HomeItem, asleep: Boolean, holdLabel: String, hold: ()
 
 /** Every app. The search sits at the bottom, by the thumb and above the keyboard; pull down for the home page. */
 @Composable
-private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, close: () -> Unit) {
+private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, drag: HomeDrag, close: () -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
@@ -327,12 +425,7 @@ private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, close: () -> Un
                 verticalArrangement = if (query.isBlank()) Arrangement.Top else Arrangement.Bottom,
             ) {
                 items(shown, key = { it.pkg }) { app ->
-                    var menu by remember { mutableStateOf(false) }
-                    val item = remember(app) { HomeItem(app.pkg, app) }
-                    Box {
-                        AppLine(item, remember(rev, app.pkg) { gate.isAsleep(app.pkg) }, stringResource(R.string.options), { menu = true }, close)
-                        AppMenu(gate, item, menu) { menu = false }
-                    }
+                    AppLine(remember(app) { HomeItem(app.pkg, app) }, remember(rev, app.pkg) { gate.isAsleep(app.pkg) }, drag, null, close)
                 }
             }
             LetterRail(shown.map { it.label }, { list.firstVisibleItemIndex }) { list.scrollToItem(it) }

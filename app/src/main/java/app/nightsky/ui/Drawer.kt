@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -82,7 +81,7 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
                                 Character(app, asleep = gate.isAsleep(app.pkg))
                                 Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                             }
-                            DropdownMenu(menu, { menu = false }) {
+                            Menu(menu, { menu = false }) {
                                 DropdownMenuItem({ Text(stringResource(if (isIn) R.string.drawer_out else R.string.drawer_in)) }, { menu = false; put(app.pkg, !isIn) })
                                 DropdownMenuItem({ Text(stringResource(R.string.app_info)) }, { menu = false; info(app.pkg) })
                             }

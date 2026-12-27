@@ -8,6 +8,10 @@
 - Shuffle runs in WatchService; changes only Night Sky's own wallpaper (#shuffle-wallpaper-only)
 - Device admin lockNow() refuses fingerprint and asks for PIN (#device-admin-locknow)
 - uiautomator dump fails while a moving widget is on screen; use screenshots (#uiautomator-moving-widget)
+- localBoundingBoxOf returns empty rect for zero-height nodes; use localPositionOf plus size (#zero-height-bounds)
+- Robolectric + compose ui-test can simulate drags on HomeScreen; shortcuts need custom ShadowLauncherApps (#robolectric-drag-tests)
+- Menus: always use app/src/main/java/app/nightsky/ui/Menu.kt, never plain DropdownMenu/Popup (#menu-outside-touch)
+- Clocks: coroutine delay freezes during sleep; re-read time in repeatOnLifecycle(STARTED) (#clock-sleep-reread)
 
 ## Swipe-up opens old launcher
 _Fix_
@@ -43,3 +47,23 @@ Double tap screen off does not use device admin lockNow(): on the phone it refus
 _Fix_
 
 `uiautomator dump` fails while a moving widget is on screen. Take screenshots instead (src: adb on phone, 2026-12-28).
+
+## Zero-height bounds
+_Fix_
+
+A page without widgets has zero height. Compose localBoundingBoxOf returns an empty rect for it, so nothing could be dropped there. Fix: measure the target with localPositionOf plus size (src: temp Compose test on Mac, 2026-12-28). Code: app/home/HomeScreen.kt drop. Spec: home-1-5-drag.md (N1).
+
+## Robolectric drag tests
+_Convention_
+
+Robolectric with compose ui-test can simulate drags and touches on the real HomeScreen (src: temp Compose test on Mac, 2026-12-28). Shortcut drags need a custom ShadowLauncherApps (src: handoff, 2026-12-28). Spec: home-1-5-drag.md.
+
+## Menu outside touch
+_Fix_
+
+A plain Compose DropdownMenu/Popup closes on an outside touch. A back swipe starts with a touch beside the menu: the plain menu is removed at that touch, then androidx.navigationevent 1.1.0 (still in 1.2.0) throws "This input is not added to any dispatcher." Seen on phone 2026-12-28 01:04 (src: phone, 2026-12-28). Reproduced in temp Robolectric test (src: Mac, 2026-12-28). Menu.kt closes when the finger lifts; dialogs already close on finger up. Use app/src/main/java/app/nightsky/ui/Menu.kt.
+
+## Clock sleep reread
+_Fix_
+
+A coroutine delay stands still while the phone sleeps. Clocks re-read the time in repeatOnLifecycle(STARTED) (src: handoff, 2026-12-28).

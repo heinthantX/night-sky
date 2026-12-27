@@ -15,7 +15,7 @@
     <string name="page_name">Page name</string>
     <string name="page_apps">On this page: %1$d of %2$d</string>
     <string name="page_choose">Add apps</string>
-    <string name="page_empty">No apps here yet.</string>
+    <string name="page_empty">No apps here yet. Hold one in All apps and drag it here.</string>
     <string name="all_apps">All apps</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
@@ -112,10 +112,14 @@
     <string name="widget_narrower">Make %1$s narrower</string>
     <string name="widget_move_note">Drag a widget to move it. Drag its corner to change its size.</string>
     <string name="widget_nothing_note">Nothing keeps most of its widgets for its own home screen. The ones it shares with other home screens are in this list.</string>
-    <string name="shortcut_how">To add a shortcut like \"New chat\", hold its app in All apps and tap the pin.</string>
+    <string name="shortcut_how">To add a shortcut like \"New chat\", hold its app in All apps, then drag the shortcut out or tap the pin.</string>
     <string name="shortcut_added">Shortcut added</string>
     <string name="place_title">Put it on…</string>
     <string name="place_named">Put %1$s on:</string>
+    <string name="drag_remove">Remove</string>
+    <string name="drag_cancel">Cancel</string>
+    <string name="drag_full">No more room here</string>
+    <string name="drag_dock">Drop it here to see it on every page</string>
     <string name="place_dock">Bottom row</string>
     <string name="place_full">%1$s (full)</string>
     <string name="place_apps_full">Full: %1$d of %2$d. Remove one first.</string>

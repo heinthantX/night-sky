@@ -32,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.nightsky.core.ClockFace
 import app.nightsky.look.DotGlyph
 import app.nightsky.ui.NativeCanvas
@@ -52,11 +55,15 @@ val OnPicture = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 2f), 14f)
 fun Clock(face: ClockFace) {
     val context = LocalContext.current
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now()
-            // A short step also follows a changed clock or time zone.
-            delay(1_000L * (if (now.second >= 50) 1 else 10))
+    val life = LocalLifecycleOwner.current
+    // The wait stands still while the phone sleeps, so the time is read again each time the screen comes back.
+    LaunchedEffect(life) {
+        life.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = LocalDateTime.now()
+                // A short step also follows a changed clock or time zone.
+                delay(1_000L * (if (now.second >= 50) 1 else 10))
+            }
         }
     }
     val hour = now.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH" else "hh"))
@@ -77,7 +84,7 @@ fun Clock(face: ClockFace) {
             Text(buildAnnotatedString { append(hour + "\n"); withStyle(SpanStyle(Red)) { append(minute) } }, says, style = style)
         }
         ClockFace.ANALOG -> Hands(now.toLocalTime(), says)
-        ClockFace.WORDS -> Text(ClockWords.say(now.hour, now.minute), style = big(44.dp, 1.1f).copy(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily))
+        ClockFace.WORDS -> Text(ClockWords.say(now.hour, now.minute), style = big(40.dp, 1.15f).copy(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily))
     }
     val locale = LocalConfiguration.current.locales[0]
     Text(
@@ -108,20 +115,28 @@ private fun Hands(time: LocalTime, modifier: Modifier) = Canvas(modifier.padding
     drawCircle(Red, r * 0.07f, center)
 }
 
-/** The time as people say it, to the nearest five minutes. */
+/** The exact time as people say it, always on two lines, so nothing below moves when the minute changes. */
 internal object ClockWords {
-    private val hours = listOf("twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven")
-    private val steps = listOf("", "five", "ten", "quarter", "twenty", "twenty-five", "half")
+    private val ones = listOf(
+        "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+        "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    )
 
     fun say(hour: Int, minute: Int): String {
-        val step = (minute + 2) / 5 // 0 to 12
-        val past = step <= 6
-        val name = hours[(if (past) hour else hour + 1) % 12]
-        return when (step) {
-            0, 12 -> "It's $name o'clock"
-            else -> "It's ${steps[if (past) step else 12 - step]} ${if (past) "past" else "to"} $name"
+        val past = minute <= 30
+        val name = ones[((if (past) hour else hour + 1) + 11) % 12 + 1]
+        val left = if (past) minute else 60 - minute
+        val side = if (past) "past" else "to"
+        return "It's " + when {
+            left == 0 -> "$name\no'clock"
+            left == 15 -> "quarter\n$side $name"
+            left == 30 -> "half\n$side $name"
+            left % 5 == 0 -> "${number(left)}\n$side $name"
+            else -> "${number(left)}\n${if (left == 1) "minute" else "minutes"} $side $name"
         }
     }
+
+    private fun number(n: Int) = if (n < 20) ones[n] else if (n == 20) "twenty" else "twenty-" + ones[n - 20]
 }
 
 /** "02:56" as rows of dots; one empty column between signs. */

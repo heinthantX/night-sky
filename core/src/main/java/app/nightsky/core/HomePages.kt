@@ -119,6 +119,12 @@ data class Link(val kind: Kind, val value: String) {
     }
 }
 
+/** A place on the home screen that keeps apps and shortcuts: a page, or the bottom row. */
+sealed interface Spot {
+    data class Page(val id: String) : Spot
+    data object Bottom : Spot
+}
+
 object HomePages {
     const val MAX_PAGES = 6
     const val MAX_APPS = 8
@@ -154,6 +160,36 @@ object HomePages {
     /** Every app shortcut in use anywhere; Android must keep all of them pinned, whichever place they are in. */
     fun shortcutsInUse(lock: List<Link>, dock: List<String>, pages: List<HomePage>) =
         (lock + (dock + pages.flatMap { it.apps }).map(Link::ofEntry)).filter { it.kind == Link.Kind.SHORTCUT }.distinct()
+
+    /** The list once [entry] is let go at [index]: it is there once, and the others keep their order. */
+    fun place(list: List<String>, entry: String, index: Int): List<String> =
+        list.filter { it != entry }.let { l -> index.coerceIn(0, l.size).let { l.take(it) + entry + l.drop(it) } }
+
+    fun fits(list: List<String>, entry: String, max: Int) = entry in list || list.size < max
+
+    /** Which of [count] equal places along a line the finger is over; past the end is one more place. */
+    fun placeAt(at: Float, start: Float, length: Float, count: Int): Int =
+        if (count <= 0 || length <= 0f) 0 else kotlin.math.floor((at - start) / length * count).toInt().coerceIn(0, count)
+
+    /**
+     * The pages and the bottom row after something was dragged from [from] to [to]. No [from]: it is new here.
+     * No [to]: it is taken off. A full place changes nothing. [here] tells what is still on the phone: only that
+     * counts, or a removed app would hold a place nobody can see.
+     */
+    fun drop(pages: List<HomePage>, dock: List<String>, entry: String, from: Spot?, to: Spot?, index: Int, here: (String) -> Boolean): Pair<List<HomePage>, List<String>> {
+        fun change(spot: Spot, max: Int, list: List<String>): List<String> = when (spot) {
+            to -> list.filter(here).let { if (fits(it, entry, max)) place(it, entry, index) else return list }
+            from -> list - entry
+            else -> list
+        }
+        val target = when (to) {
+            is Spot.Page -> pages.firstOrNull { it.id == to.id }?.let { fits(it.apps.filter(here), entry, MAX_APPS) } ?: false
+            Spot.Bottom -> fits(dock.filter(here), entry, MAX_DOCK)
+            null -> true
+        }
+        if (!target) return pages to dock
+        return pages.map { it.copy(apps = change(Spot.Page(it.id), MAX_APPS, it.apps)) } to change(Spot.Bottom, MAX_DOCK, dock)
+    }
 
     fun <T> move(list: List<T>, from: Int, to: Int): List<T> =
         if (from !in list.indices || to !in list.indices) list else list.toMutableList().apply { add(to, removeAt(from)) }
