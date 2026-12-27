@@ -11,3 +11,4 @@ One row per spec file. Load a spec only when its row matches the task.
 | home-1-4-digest.md | Home 1.4 notification digest at set times, one card per app, held cards; built | 2026-12-28 |
 | home-1-5-drag.md | Home 1.5 drag: hold, move, bottom-row pin, Remove/Cancel, edge paging, full-page rules; built | 2026-12-28 |
 | home-1-5-drag-fixes.md | Fixes: back swipe closes menu; two-line words clock; tap beside name no-op; built | 2026-12-28 |
+| home-1-6-drawers.md | Home 1.6 per-widget drawer apps, order, name; keys drawer_of_/drawer_name_; built | 2026-12-28 |

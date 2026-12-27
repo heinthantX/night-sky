@@ -139,6 +139,10 @@
     <string name="more_skips">One skip more</string>
     <string name="drawer_edit_note">Tick an app to add it, tap again to take it out. Sleeping apps still pause.</string>
     <string name="drawer_choose">Choose apps</string>
+    <string name="drawer_name">Name of this widget</string>
+    <string name="drawer_shared">It shows the same apps as the Drawer icon. Change them here, and this widget keeps its own.</string>
+    <string name="drawer_own">These apps are only in this widget. Your other widgets and the Drawer icon keep theirs.</string>
+    <string name="drawer_share">Use the apps of the Drawer icon</string>
     <string name="drawer_count">In the drawer: %1$d</string>
     <string name="drawer_sort">Drag an app by its dots to change the order.</string>
     <string name="drawer_none">Nothing yet. Tick an app below.</string>

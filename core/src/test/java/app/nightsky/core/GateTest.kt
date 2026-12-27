@@ -200,6 +200,22 @@ class RulesTest {
         assertEquals(0, Rules.constellation(emptyList()).size)
     }
 
+    @Test fun eachDrawerWidgetHasItsOwnApps() {
+        val s = Settings(FakeKv()); s.drawer = listOf("a", "b")
+        assertNull(s.ownDrawer(7)); assertEquals(listOf("a", "b"), s.drawerOf(7))
+        s.setDrawer(7, listOf("c", "a", "c")); s.setDrawerName(7, "  Work ")
+        assertEquals(listOf("c", "a"), s.drawerOf(7)); assertEquals("Work", s.drawerName(7))
+        assertEquals(listOf("a", "b"), s.drawer); assertEquals(listOf("a", "b"), s.drawerOf(8)); assertEquals("", s.drawerName(8))
+        // The main list moves on alone; a widget without its own list follows it.
+        s.setDrawer(0, listOf("d")); assertEquals(listOf("d"), s.drawerOf(8)); assertEquals(listOf("c", "a"), s.drawerOf(7))
+        // An emptied widget stays empty instead of showing the main list.
+        s.setDrawer(7, emptyList()); assertEquals(emptyList<String>(), s.drawerOf(7))
+        s.shareDrawer(7); assertEquals(listOf("d"), s.drawerOf(7)); assertEquals("Work", s.drawerName(7))
+        s.setDrawer(7, listOf("x")); s.forgetDrawer(7); assertNull(s.ownDrawer(7)); assertEquals("", s.drawerName(7))
+        val rev = s.rev.value; s.forgetDrawer(7); s.setDrawerName(8, " "); s.setDrawerName(0, "No"); assertEquals(rev, s.rev.value); assertEquals("", s.drawerName(0))
+        assertEquals(listOf("d"), s.drawer)
+    }
+
     @Test fun theDrawerKeepsTheUsersOrder() {
         val kv = FakeKv().apply { put("drawer" to "a,b") }
         val s = Settings(kv)

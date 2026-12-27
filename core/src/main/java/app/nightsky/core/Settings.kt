@@ -72,6 +72,24 @@ class Settings(private val kv: Kv) {
     /** False for a list saved before 1.4, which was sorted by package name. */
     val drawerOrdered: Boolean get() = kv.get("drawer_ordered") == "true"
 
+    // A drawer widget can have apps and a name of its own, by Android's id of the widget. 0 is the main drawer, behind the Drawer icon.
+    /** null while the widget shows the apps of the main drawer. */
+    fun ownDrawer(id: Int): List<String>? = if (id == 0) null else kv.get("drawer_of_$id")?.split(',')?.filter { it.isNotEmpty() }
+    fun drawerOf(id: Int): List<String>? = ownDrawer(id) ?: drawerOrNull
+    fun setDrawer(id: Int, apps: List<String>) { if (id == 0) drawer = apps else set("drawer_of_$id", apps.distinct().joinToString(",")) }
+    /** The widget shows the apps of the main drawer again. */
+    fun shareDrawer(id: Int) { kv.put("drawer_of_$id" to null); bump() }
+    fun drawerName(id: Int): String = kv.get("drawer_name_$id").orEmpty()
+    fun setDrawerName(id: Int, name: String) {
+        val new = name.trim().take(MAX_DRAWER_NAME)
+        if (id != 0 && new != drawerName(id)) { kv.put("drawer_name_$id" to new.ifEmpty { null }); bump() }
+    }
+    /** For a widget that was taken off the screen. */
+    fun forgetDrawer(id: Int) {
+        if (ownDrawer(id) == null && drawerName(id).isEmpty()) return
+        kv.put("drawer_of_$id" to null, "drawer_name_$id" to null); bump()
+    }
+
     /** Pages of the full theme's home screen; null until first set up. */
     val homePagesOrNull: List<HomePage>? get() = kv.get("home_pages")?.let(HomePages::decode)
     var homePages: List<HomePage> get() = homePagesOrNull.orEmpty(); set(v) = set("home_pages", HomePages.encode(v))
@@ -123,4 +141,6 @@ class Settings(private val kv: Kv) {
         // With nothing else ticked the picture stays.
         shufflePictures.filter { it != picture }.randomOrNull(random)?.let { picture = it }
     }
+
+    companion object { const val MAX_DRAWER_NAME = 24 }
 }

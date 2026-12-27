@@ -46,7 +46,9 @@ abstract class SkyProvider(private val kind: SkyWidget) : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
         later(context) { Widgets.update(it, kind, intArrayOf(id)) }
 
-    override fun onDeleted(context: Context, ids: IntArray) = later(context) { c -> ids.forEach { WidgetNotes.forget(c, it) } }
+    override fun onDeleted(context: Context, ids: IntArray) = later(context) { c ->
+        ids.forEach { WidgetNotes.forget(c, it); NightSky.gate(c).settings.forgetDrawer(it) }
+    }
 }
 
 /** Follows the battery while the app runs. Android sends this often, so only a new percent or a cable counts. */
@@ -153,7 +155,9 @@ internal object Widgets {
             val own = when (kind) {
                 SkyWidget.PHOTO -> data.copy(photo = WidgetNotes.photo(context, id), dots = WidgetNotes.dots(context, id))
                 SkyWidget.COUNTDOWN -> data.copy(countdown = WidgetNotes.countdown(context, id))
-                SkyWidget.DRAWER -> data.copy(grid = WidgetArt.grid(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT), data.drawer.size))
+                SkyWidget.DRAWER -> drawerApps(context, id).let { apps ->
+                    data.copy(drawer = apps, grid = WidgetArt.grid(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT), apps.size))
+                }
                 else -> data
             }
             manager.updateAppWidget(id, views(context, kind, own, w, h, id))
@@ -164,13 +168,13 @@ internal object Widgets {
         val gate = NightSky.gate(context)
         val week = gate.week()
         val (level, charging) = battery(context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-        return WidgetData(week.days.map { week.backOn(it) }, gate.constellation(), drawerApps(context), LocalDate.now(), level, charging)
+        return WidgetData(week.days.map { week.backOn(it) }, gate.constellation(), emptyList(), LocalDate.now(), level, charging)
     }
 
-    private fun drawerApps(context: Context): List<DrawerApp> {
+    private fun drawerApps(context: Context, id: Int): List<DrawerApp> {
         val gate = NightSky.gate(context)
         // System tools stand in until the drawer is first set up. An app that left the phone has nothing to open.
-        val chosen = gate.settings.drawerOrNull?.filter { context.packageManager.getLaunchIntentForPackage(it) != null }?.map { DrawerApp(it, labelOf(context.packageManager, it), false) } ?: fallbackDrawer
+        val chosen = gate.settings.drawerOf(id)?.filter { context.packageManager.getLaunchIntentForPackage(it) != null }?.map { DrawerApp(it, labelOf(context.packageManager, it), false) } ?: fallbackDrawer
         // Before the first review every app counts as asleep, which would only look broken here.
         val reviewed = gate.settings.allowedOrNull != null
         return chosen.take(35).map { it.copy(asleep = reviewed && gate.isAsleep(it.pkg)) }
@@ -221,7 +225,7 @@ internal object Widgets {
             for (x in 0 until cols) {
                 val app = shown.getOrNull(y * cols + x)
                 row.addView(R.id.look_row, RemoteViews(context.packageName, R.layout.look_place).apply {
-                    setContentDescription(R.id.look_place, app?.label ?: describe(context, SkyWidget.DRAWER, data))
+                    setContentDescription(R.id.look_place, app?.label ?: NightSky.gate(context).settings.drawerName(id).ifEmpty { describe(context, SkyWidget.DRAWER, data) })
                     val open = app?.let { context.packageManager.getLaunchIntentForPackage(it.pkg) }?.let {
                         PendingIntent.getActivity(context, 0, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     } ?: tap(context, SkyWidget.DRAWER, id)
@@ -254,7 +258,7 @@ internal object Widgets {
     private fun tap(context: Context, kind: SkyWidget, id: Int): PendingIntent? {
         val intent = when (kind) {
             SkyWidget.BREATHE -> Intent(context, BreatheActivity::class.java)
-            SkyWidget.DRAWER -> Intent("app.nightsky.DRAWER").setPackage(context.packageName)
+            SkyWidget.DRAWER -> Intent("app.nightsky.DRAWER").setPackage(context.packageName).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             SkyWidget.CLOCK -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
             SkyWidget.DATE -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
             SkyWidget.BATTERY -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)

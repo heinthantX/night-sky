@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,32 +33,43 @@ import app.nightsky.AppItem
 import app.nightsky.AppLists
 import app.nightsky.R
 import app.nightsky.core.Gate
+import app.nightsky.core.Settings
 import app.nightsky.home.Remove
 
-/** The calm page of secondary apps. Hold one to take it out, or choose them all in one list. */
+/**
+ * The calm page of secondary apps. Hold one to take it out, or choose them all in one list. [widget] is the drawer widget it was opened from:
+ * it shows the main list until its own is changed here. 0 is the main drawer.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) -> Unit) {
-    val rev by gate.settings.rev.collectAsState()
+fun Drawer(gate: Gate, widget: Int, resumes: Int, launch: (String) -> Unit, info: (String) -> Unit) {
+    val s = gate.settings
+    val rev by s.rev.collectAsState()
     val apps = installedApps(resumes)
     var query by rememberSaveable { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     val chosen = remember(rev, apps) {
-        val saved = gate.settings.drawerOrNull
-        when { apps == null -> saved; saved == null -> AppLists.drawerDefault(apps); gate.settings.drawerOrdered -> saved; else -> AppLists.byName(apps, saved) }
+        val saved = s.drawerOrNull
+        s.ownDrawer(widget) ?: when { apps == null -> saved; saved == null -> AppLists.drawerDefault(apps); s.drawerOrdered -> saved; else -> AppLists.byName(apps, saved) }
     }.orEmpty()
+    val own = remember(rev) { s.ownDrawer(widget) != null }
+    val called = remember(rev) { s.drawerName(widget) }
     // The first list is saved, so the drawer widget shows the same apps in the same order.
-    LaunchedEffect(apps != null) { if (apps != null && !gate.settings.drawerOrdered) gate.settings.drawer = chosen }
+    LaunchedEffect(apps != null) { if (apps != null && !own && !s.drawerOrdered) s.drawer = chosen }
     // Read again at the tap, so quick taps never undo each other.
-    fun put(pkg: String, inside: Boolean) { gate.settings.drawer = if (inside) gate.settings.drawer + pkg else gate.settings.drawer - pkg }
+    fun put(pkg: String, inside: Boolean) { val now = s.drawerOf(widget).orEmpty(); s.setDrawer(widget, if (inside) now + pkg else now - pkg) }
     val inside = remember(apps, chosen) { AppLists.inOrder(apps.orEmpty(), chosen) }
     val found = remember(apps, query) { AppLists.search(apps.orEmpty(), query) }
     BackHandler(editing || query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else editing = false }
 
+    var name by rememberSaveable { mutableStateOf(called) }
+    // Saved once, on leaving the edit list in any way: each save draws every widget again.
+    if (editing && widget != 0) DisposableEffect(Unit) { onDispose { s.setDrawerName(widget, name) } }
+
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(if (editing) R.string.drawer_choose else R.string.drawer_label), style = MaterialTheme.typography.headlineLarge,
+                if (editing) stringResource(R.string.drawer_choose) else called.ifEmpty { stringResource(R.string.drawer_label) }, style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
             if (editing) MainButton(stringResource(R.string.done)) { editing = false; query = "" }
@@ -65,7 +77,9 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
         }
         Box(Modifier.weight(1f).padding(top = 12.dp)) {
             if (apps == null) Note(stringResource(R.string.loading))
-            else if (editing) Choose(inside, found, query.isNotBlank(), chosen.toSet(), ::put) { order -> gate.settings.drawer = order.map { it.pkg }.let { it + (gate.settings.drawer - it.toSet()) } }
+            else if (editing) Choose(inside, found, query.isNotBlank(), chosen.toSet(), ::put, if (widget == 0) null else ({
+                WidgetHead(name, own, { name = it.take(Settings.MAX_DRAWER_NAME) }) { s.shareDrawer(widget) }
+            })) { order -> s.setDrawer(widget, order.map { it.pkg }.let { it + (s.drawerOf(widget).orEmpty() - it.toSet()) }) }
             else {
                 val shown = if (query.isBlank()) inside else found
                 if (shown.isEmpty()) Note(stringResource(R.string.drawer_empty))
@@ -94,13 +108,25 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
     }
 }
 
-/** What is in the drawer first, to drag or take out; below it every app with a tick box. */
+/** Above the list of a drawer widget: its name, and whose apps it shows. */
 @Composable
-private fun Choose(inside: List<AppItem>, found: List<AppItem>, searching: Boolean, chosen: Set<String>, put: (String, Boolean) -> Unit, sort: (List<AppItem>) -> Unit) = Box(Modifier.fillMaxSize()) {
+private fun WidgetHead(name: String, own: Boolean, rename: (String) -> Unit, share: () -> Unit) = Column(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+    OutlinedTextField(name, rename, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.drawer_name)) }, singleLine = true)
+    Note(stringResource(if (own) R.string.drawer_own else R.string.drawer_shared))
+    if (own) LineButton(stringResource(R.string.drawer_share), onClick = share)
+}
+
+/** What is in the drawer first, to drag or take out; below it every app with a tick box. [head] stands above both. */
+@Composable
+private fun Choose(
+    inside: List<AppItem>, found: List<AppItem>, searching: Boolean, chosen: Set<String>, put: (String, Boolean) -> Unit,
+    head: (@Composable () -> Unit)?, sort: (List<AppItem>) -> Unit,
+) = Box(Modifier.fillMaxSize()) {
     val list = rememberLazyListState()
-    val above = if (searching) 0 else 3
+    val above = if (searching) 0 else if (head == null) 3 else 4
     LazyColumn(Modifier.fillMaxSize().padding(end = RailWidth + 4.dp), list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!searching) {
+            if (head != null) item(key = "head") { head() }
             item(key = "in") { Heading(stringResource(R.string.drawer_count, inside.size)); Note(stringResource(if (inside.isEmpty()) R.string.drawer_none else R.string.drawer_sort)) }
             item(key = "order") {
                 DragList(inside, { it.pkg }, sort) { app ->
