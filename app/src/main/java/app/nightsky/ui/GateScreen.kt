@@ -59,8 +59,12 @@ import app.nightsky.Skipping
 import app.nightsky.Step
 import app.nightsky.core.Mood
 import app.nightsky.core.Reason
-import app.nightsky.look.DotArt
 import app.nightsky.look.DotGlyph
+import app.nightsky.look.Frame
+import app.nightsky.look.SkyArt
+
+/** A water level below the screen. */
+private const val GONE = -0.12f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,15 +72,26 @@ fun GateScreen(a: GateActivity) {
     var time by remember { mutableFloatStateOf(0f) }
     var left by remember { mutableLongStateOf(a.remainingMs()) }
     val still = remember { a.reducedMotion() }
-    val scene = remember { a.gate.settings.scene }
+    val picture = remember { a.gate.settings.picture }
     val moods = remember { a.gate.constellation() }
+    val art = remember { SkyArt(a) }
+    // The picture goes on over all steps; the wave comes with the breathing and drains away after it.
+    val opened = remember { SystemClock.elapsedRealtime() }
+    var clock by remember { mutableFloatStateOf(0f) }
+    var water by remember { mutableFloatStateOf(GONE) }
     LaunchedEffect(a.step) {
         val begin = SystemClock.elapsedRealtime()
         while (true) {
             withFrameMillis { }
             val now = (SystemClock.elapsedRealtime() - begin) / 1000f
-            // 25 frames a second is smooth for these dots and much lighter than every frame.
-            if (now - time >= 0.04f || now < time) time = now
+            // 25 frames a second is smooth for these pictures and much lighter than every frame.
+            if (now - time >= 0.04f || now < time) {
+                time = now
+                val before = clock
+                clock = (SystemClock.elapsedRealtime() - opened) / 1000f
+                val goal = if (a.step == Step.BREATHE) SkyArt.level(Breath.full(now)) else GONE
+                water += (goal - water) * ((clock - before) * 5f).coerceIn(0f, 1f)
+            }
             left = a.remainingMs()
             if (a.step == Step.BREATHE && left <= 0) a.waited()
         }
@@ -88,11 +103,13 @@ fun GateScreen(a: GateActivity) {
         // The picture stays in the upper part, so the words and buttons never cover it.
         NativeCanvas(Modifier.fillMaxWidth().fillMaxHeight(0.72f)) { canvas, w, h ->
             val breathing = a.step == Step.BREATHE && !still
-            DotArt.draw(
-                canvas, w, h, scene, if (still) 4f else time, if (breathing) Breath.curve(time) else 0.3f, moods,
-                zoom = if (breathing) DotArt.breathZoom(Breath.full(time)) else 1f,
-            )
+            val wave = if (still || water < GONE + 0.02f) null else water
+            val full = if (wave == null) 0f else ((water - SkyArt.level(0f)) / (SkyArt.level(1f) - SkyArt.level(0f))).coerceIn(0f, 1f)
+            val at = SkyArt.STILL_SECONDS + if (still) 0f else clock
+            art.draw(canvas, w, h, Frame(picture, at, if (breathing) Breath.curve(time) else 0.3f, moods, zoom = 1f + 0.14f * full, water = wave))
         }
+        // It fades into the black below, also when the words under it are few.
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.72f).background(Brush.verticalGradient(0.72f to Color.Transparent, 1f to Color.Black)))
         if (a.step == Step.BREATHE) SkipButton(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp), a::startSkip)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()

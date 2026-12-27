@@ -40,6 +40,7 @@ private val grip = List(7) { y -> if (y % 2 == 1) "..1.1.." else "......." }
  */
 @Composable
 fun <T> DragList(items: List<T>, key: (T) -> Any, save: (List<T>) -> Unit, row: @Composable (T) -> Unit) {
+    // A new list makes a new state, so the gestures below start again with it; else they would save the old list.
     var order by remember(items) { mutableStateOf(items) }
     var held by remember { mutableStateOf<Any?>(null) }
     var dy by remember { mutableFloatStateOf(0f) }
@@ -88,15 +89,17 @@ fun <T> DragList(items: List<T>, key: (T) -> Any, save: (List<T>) -> Unit, row: 
                                 if (i > 0) CustomAccessibilityAction(up) { move(i, i - 1); true } else null,
                                 if (i < order.lastIndex) CustomAccessibilityAction(down) { move(i, i + 1); true } else null,
                             )
-                        }
-                        .pointerInput(id) {
-                            detectDragGesturesAfterLongPress({ start() }, { drop() }, { cancel() }) { change, by -> change.consume(); dy += by.y }
                         },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(Modifier.weight(1f)) { row(item) }
+                    // Not on the whole row: a finger resting on the dots would start both gestures, and one ends the other.
+                    Box(
+                        Modifier.weight(1f).pointerInput(id, items) {
+                            detectDragGesturesAfterLongPress({ start() }, { drop() }, { cancel() }) { change, by -> change.consume(); dy += by.y }
+                        },
+                    ) { row(item) }
                     if (order.size > 1) Box(
-                        Modifier.size(48.dp).pointerInput(id) {
+                        Modifier.size(48.dp).pointerInput(id, items) {
                             detectVerticalDragGestures({ start() }, { drop() }, { cancel() }) { change, by -> change.consume(); dy += by }
                         },
                         Alignment.Center,

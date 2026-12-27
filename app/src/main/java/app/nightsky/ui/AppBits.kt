@@ -18,6 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.nightsky.AppItem
@@ -53,8 +56,9 @@ fun Character(app: AppItem, asleep: Boolean, size: Int = 56) {
 }
 
 @Composable
-fun SearchBox(query: String, onChange: (String) -> Unit) =
+fun SearchBox(query: String, modifier: Modifier = Modifier, go: () -> Unit = {}, onChange: (String) -> Unit) =
     OutlinedTextField(
-        query, onChange, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
+        query, onChange, modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
         label = { Text(stringResource(R.string.search_apps)) },
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }),
     )

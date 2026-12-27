@@ -45,6 +45,8 @@ internal object SceneMath {
         Scene.RAIN -> rain(v, h, x, t)
         Scene.PEAKS -> peaks(u, v, h, x, y, t, b, q)
         Scene.PLANET -> planet(u, v, h, x, y, t, b)
+        // The colour pictures exist only as shaders; where one cannot run, the stars stand in.
+        else -> constellation(h, x, y, t, moods, q)
     }
 
     private fun constellation(h: Double, x: Int, y: Int, t: Double, moods: List<Mood>, q: Double): Double {

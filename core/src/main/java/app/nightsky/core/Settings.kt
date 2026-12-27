@@ -26,10 +26,37 @@ class Settings(private val kv: Kv) {
     fun extra(part: Part): Int = int("extra_${part.name}", 0)
     fun setExtra(part: Part, seconds: Int) = set("extra_${part.name}", seconds.coerceIn(0, Rules.MAX_WAIT))
 
-    var scene: Scene get() = enum("scene", Scene.STARS); set(v) = set("scene", v.name)
+    /** Keys of the photos and drawings the user added, oldest first. */
+    val ownPictures: List<Picture> get() = kv.get("own_pictures").orEmpty().split(',').filter { it.isNotEmpty() }.map(::Picture)
+    private fun known(key: String) = kv.get(key)?.let(::Picture)?.takeIf { it.scene != null || it in ownPictures }
+
+    var picture: Picture get() = known("scene") ?: Picture(Scene.AURORA); set(v) = set("scene", v.key)
+    /** A picture of its own for the lock screen; null shows the one of the home screen. */
+    var lockPicture: Picture? get() = known("lock_scene"); set(v) { kv.put("lock_scene" to v?.key); bump() }
+
+    fun addOwnPicture(p: Picture) {
+        val ticked = kv.get("shuffle_scenes")?.let { it to (shufflePictures + p) }
+        kv.put("own_pictures" to (ownPictures + p).distinct().joinToString(",") { it.key })
+        if (ticked != null) shufflePictures = ticked.second else bump()
+    }
+    /** Where it was shown, the default comes back. */
+    fun removeOwnPicture(p: Picture) { kv.put("own_pictures" to (ownPictures - p).joinToString(",") { it.key }); bump() }
     var shuffle: Shuffle get() = enum("shuffle", Shuffle.TURN_BACK); set(v) = set("shuffle", v.name)
     /** Wallpaper brightness, 10 to 100. */
-    var glow: Int get() = int("glow", 50); set(v) = set("glow", v.coerceIn(10, 100))
+    var glow: Int get() = int("glow", 80); set(v) = set("glow", v.coerceIn(10, 100))
+
+    /** The wallpaper stays one still picture. The pause screen still breathes. */
+    var stillWallpaper: Boolean get() = kv.get("still") == "true"; set(v) = set("still", v)
+    /** The pictures a shuffle may choose; all of them until the user unticks one. */
+    var shufflePictures: Set<Picture>
+        get() = (Scene.entries.map(::Picture) + ownPictures).let { all ->
+            kv.get("shuffle_scenes")?.split(',')?.let { keys -> all.filter { it.key in keys } } ?: all
+        }.toSet()
+        set(v) = set("shuffle_scenes", v.joinToString(",") { it.key })
+
+    var clockFace: ClockFace get() = enum("clock_face", ClockFace.DOTS); set(v) = set("clock_face", v.name)
+    /** The app list opens with the keyboard ready to search. */
+    var searchFirst: Boolean get() = kv.get("search_first") == "true"; set(v) = set("search_first", v)
 
     /** Which icons Night Sky shows: its own characters, a built-in style, or the package name of an icon pack. */
     var iconStyle: String get() = kv.get("icons") ?: "night"; set(v) = set("icons", v)
@@ -45,6 +72,9 @@ class Settings(private val kv: Kv) {
     /** Pages of the full theme's home screen; null until first set up. */
     val homePagesOrNull: List<HomePage>? get() = kv.get("home_pages")?.let(HomePages::decode)
     var homePages: List<HomePage> get() = homePagesOrNull.orEmpty(); set(v) = set("home_pages", HomePages.encode(v))
+    /** Apps at the bottom of every home page, in the user's order; null until first set up. */
+    val dockOrNull: List<String>? get() = kv.get("dock")?.split(',')?.filter { it.isNotEmpty() }
+    var dock: List<String> get() = dockOrNull.orEmpty(); set(v) = set("dock", v.distinct().take(HomePages.MAX_DOCK).joinToString(","))
     /** Shortcuts on the lock screen, off until the user turns them on. */
     var lockLinksOn: Boolean get() = kv.get("lock_on") == "true"; set(v) = set("lock_on", v)
     var lockLinks: List<Link> get() = HomePages.shortcuts(kv.get("lock_links")?.lines()?.mapNotNull(Link::decode), homePages)
@@ -63,7 +93,8 @@ class Settings(private val kv: Kv) {
     }
     var quietTimes: List<QuietTime> get() = Quiet.decode(kv.get("quiet").orEmpty()); set(v) = set("quiet", Quiet.encode(v))
 
-    fun shuffleScene(random: kotlin.random.Random = kotlin.random.Random.Default) {
-        scene = Scene.entries.filter { it != scene }.random(random)
+    fun shufflePicture(random: kotlin.random.Random = kotlin.random.Random.Default) {
+        // With nothing else ticked the picture stays.
+        shufflePictures.filter { it != picture }.randomOrNull(random)?.let { picture = it }
     }
 }

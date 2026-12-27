@@ -110,7 +110,7 @@ internal object WidgetArt {
         }
     }
 
-    /** The 17x17 breathing circle; [breath] 0..1 grows the bright middle. Also used by BreatheActivity. */
+    /** The 17x17 breathing circle; [breath] 0..1 grows the bright middle. */
     fun breathDots(c: Canvas, size: Float, left: Float, top: Float, breath: Float) {
         val p = size / 17
         for (y in 0 until 17) for (x in 0 until 17) {

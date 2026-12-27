@@ -1,0 +1,38 @@
+vec3 scene(vec2 p) {
+    vec2 q=p*1.05;
+    float t=T*.05;
+    vec2 a=vec2(fb(q+vec2(t,1.7)),fb(q+vec2(5.2,-t)));
+    vec2 b=vec2(fb(q+1.9*a+vec2(1.7,9.2)+t*.8),fb(q+1.9*a+vec2(8.3,2.8)-t*.6));
+    float f=fb(q+2.1*b);
+    vec3 c=mix(vec3(.02,.10,.26),vec3(.02,.55,.60),sm(.18,.55,f));
+    c=mix(c,vec3(1.,.36,.30),sm(.46,.62,b.x)*.95);
+    c=mix(c,vec3(1.,.80,.52),sm(.50,.72,a.y+f*.25-.06));
+    c=mix(c,vec3(.40,.10,.52),sm(.52,.70,b.y)*.8);
+    float v=f*13.+b.x*5.;
+    float ln=abs(fract(v)-.5);
+    c*=.86+.22*sm(0.,.5,ln);
+    c=mix(c,vec3(1.,.86,.50),sm(.035,.0,abs(fract(f*6.+b.y*2.)-.5))*.65);
+    return c*(.95+.15*B);
+}
+
+float3 touch(float2 p) {
+    float3 c=float3(0.);
+    float a=M.z;
+    if(a<0.||a>1.8)return c;
+    float2 q=p-M.xy;
+    float r=length(q);
+    c+=float3(1.,.9,.7)*.38*exp(-abs(r-a*.24)*60.)*exp(-a*2.4);
+    for(int i=0;i<9;i++) {
+        float f=float(i);
+        float w=f*.698+h1(f+floor(M.x*90.))*.6;
+        float2 o=float2(cos(w),sin(w))*(.05+.20*h1(f*3.))*sqrt(a)-float2(0.,.09*a*a);
+        c+=(.6+.4*cos(float3(0.,2.,4.)+f))*.9*exp(-length(q-o)*130.)*(1.-a/1.8);
+    }
+    return c;
+}
+half4 picture(float2 xy) {
+    float2 p=(float2(xy.x,R.y-xy.y)-.5*R)/R.x/Z;
+    float3 c=scene(p)+touch(p);
+    c+=(h2(xy)-.5)/180.;
+    return half4(half3(clamp(c*G,0.,1.)),1.);
+}

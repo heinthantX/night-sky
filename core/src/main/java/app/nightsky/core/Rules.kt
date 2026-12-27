@@ -8,7 +8,25 @@ enum class Outcome { BACK, WENT_IN, SKIPPED }
 enum class Mood { CALM, SOSO, HEAVY }
 enum class Reason { BORED, NEED, URGENT }
 enum class Shuffle { MANUAL, UNLOCK, DAY, TURN_BACK }
-enum class Scene { STARS, MOON, BOAT, RAIN, PEAKS, PLANET }
+/**
+ * The pictures of the wallpaper and the pause. [dots] are the dot-matrix ones;
+ * [bright] ones need a darker ground behind white text.
+ */
+enum class Scene(val dots: Boolean = false, val bright: Boolean = false) {
+    AURORA, KOI, JELLY, HOLE, WHALE(bright = true), LAVA, CITY, CAT(bright = true), PAPER(bright = true), INK(bright = true),
+    STARS(dots = true), MOON(dots = true), BOAT(dots = true), RAIN(dots = true), PEAKS(dots = true), PLANET(dots = true),
+}
+
+/** What the wallpaper and the pause show: a drawn [scene], or a picture of the user's own. [key] is what gets saved. */
+data class Picture(val key: String) {
+    constructor(scene: Scene) : this(scene.name)
+    val scene: Scene? get() = Scene.entries.firstOrNull { it.name == key }
+    /** A photo can have any colour, so it is treated as a bright one. */
+    val bright: Boolean get() = scene?.bright ?: true
+}
+
+/** How the time looks on the first home page. */
+enum class ClockFace { DOTS, THIN, STACKED, ANALOG, WORDS }
 
 /** Part of the day; order is the row order of the week view. */
 enum class Part { MORNING, MIDDAY, AFTERNOON, EVENING, NIGHT }

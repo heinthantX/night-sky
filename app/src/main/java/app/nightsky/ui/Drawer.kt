@@ -3,6 +3,7 @@ package app.nightsky.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +43,7 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
     val apps = installedApps(resumes)
     var query by rememberSaveable { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
     val chosen = remember(rev, apps) { gate.settings.drawerOrNull ?: apps?.let(AppLists::drawerDefault) }
     // The first preselection is saved, so the drawer widget shows the same apps.
     LaunchedEffect(apps != null) {
@@ -57,11 +60,11 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
             )
             LineButton(stringResource(if (editing) R.string.done else R.string.edit)) { editing = !editing }
         }
-        SearchBox(query) { query = it }
         if (editing) Note(stringResource(R.string.drawer_edit_note), Modifier.padding(top = 8.dp))
         if (apps == null) Note(stringResource(R.string.loading)) else if (shown.isEmpty()) Note(stringResource(R.string.drawer_empty))
+        Box(Modifier.weight(1f).padding(top = 12.dp)) {
         LazyVerticalGrid(
-            GridCells.Adaptive(84.dp), Modifier.weight(1f).padding(top = 12.dp),
+            GridCells.Adaptive(76.dp), Modifier.fillMaxSize().padding(end = if (editing) RailWidth else 0.dp), grid,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(shown, key = { it.pkg }) { app ->
@@ -83,5 +86,9 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
                 }
             }
         }
+        // The few apps outside editing need no letters.
+        if (editing) LetterRail(shown.map { it.label }) { grid.scrollToItem(it) }
+        }
+        SearchBox(query, Modifier.padding(vertical = 8.dp)) { query = it }
     }
 }

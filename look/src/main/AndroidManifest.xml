@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for a picture on the lock screen. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <queries>
         <intent>
             <action android:name="org.adw.launcher.THEMES" />

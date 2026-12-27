@@ -1,5 +1,6 @@
 package app.nightsky
 
+import app.nightsky.core.Part
 import app.nightsky.core.Rules
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -8,6 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LogicTest {
+    @Test fun aPointOnTheWeekTableIsADayAndAPart() {
+        fun at(x: Float, y: Float) = WeekGrid.at(x, y, 170f, 100f, 20f, 10f, 7)
+        assertEquals(null, at(50f, 30f)); assertEquals(0 to null, at(100f, 5f))
+        assertEquals(0 to Part.MORNING, at(101f, 21f)); assertEquals(6 to Part.NIGHT, at(169f, 69f))
+        assertEquals("past the edge stays inside", 6 to Part.NIGHT, at(400f, 900f)); assertEquals(3 to null, at(135f, -50f))
+        assertEquals(null, WeekGrid.at(10f, 10f, 0f, 0f, 20f, 10f, 7))
+    }
+
     @Test fun neverPauseCoversFixedAndIconless() {
         val n = NeverPause(setOf("home"), setOf("home", "tube"))
         assertTrue("home" in n)
@@ -135,5 +144,37 @@ class LogicTest {
         assertTrue(AppLists.isNew(apps[0], 100, 600))
         assertFalse(AppLists.isNew(apps[0], 0, 600))
         assertFalse(AppLists.isNew(apps[1], 100, 600))
+    }
+
+    @Test fun lettersComeOnlyFromTheAppsThatAreThere() {
+        val labels = listOf("+plus", "1.1.1.1", "Calc", "Éclair", "camera", "\uFEFF", "Яндекс", "ไลน์")
+        assertEquals(listOf("#", "C", "E", "Я", "ไ"), Letters.sections(labels.sortedBy { Letters.of(it) }).map { it.first }.sortedBy { listOf("#", "C", "E", "Я", "ไ").indexOf(it) })
+        assertEquals(listOf("A" to 0, "B" to 2), Letters.sections(listOf("alpha", "Ant", "Bee", "book")))
+        assertEquals(emptyList<Pair<String, Int>>(), Letters.sections(emptyList()))
+    }
+
+    @Test fun theRailShowsEveryLetterAndTheFingerSkipsEmptyOnes() {
+        val rail = Letters.rail(listOf("1.1.1.1", "Bee", "book", "Fox", "Яндекс"))
+        assertEquals("#ABCDEFGHIJKLMNOPQRSTUVWXYZЯ", rail.joinToString("") { it.first })
+        assertEquals(listOf("#" to 0, "B" to 1, "F" to 3, "Я" to 4), rail.filter { it.second != null })
+        fun at(letter: String) = rail[Letters.nearest(rail, rail.indexOfFirst { it.first == letter })].first
+        // D is as close to B as to F; C is closer to B; Z leads to the letter after it.
+        assertEquals(listOf("B", "B", "F", "F", "Я"), listOf("B", "C", "D", "G", "Z").map(::at))
+        assertEquals('A', Letters.rail(listOf("Bee"))[0].first[0]); assertEquals(-1, Letters.nearest(Letters.rail(emptyList()), 3))
+    }
+
+    @Test fun aPullDownCountsOnceAndOnlyFromTheTop() {
+        val p = Pull(60f)
+        assertFalse(p.move(0f, 40f)); assertTrue(p.move(0f, 40f)); assertFalse(p.move(0f, 400f)); assertFalse(p.end())
+        // Scrolled back to the top in the same touch: nothing opens until the next pull.
+        assertFalse(p.move(30f, 0f)); assertFalse(p.move(0f, 200f)); assertFalse(p.end())
+        assertTrue(p.move(0f, 61f)); p.end()
+        assertFalse(p.move(0f, 40f)); assertFalse(p.move(0f, -1f)); assertFalse(p.move(0f, 40f)); p.end()
+    }
+
+    @Test fun aPullUpCountsWhenTheFingerLifts() {
+        val p = Pull(60f)
+        p.move(-300f, 0f); p.move(0f, -61f); assertTrue(p.end()); assertFalse(p.end())
+        p.move(0f, -61f); p.move(0f, 5f); assertFalse(p.end())
     }
 }

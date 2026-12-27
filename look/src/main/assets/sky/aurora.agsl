@@ -1,0 +1,67 @@
+float ridge(float x,float s) {
+    return fb(vec2(x*3.+s,s*2.));
+}
+vec3 sky(vec2 p) {
+    vec3 c=mix(vec3(.03,.10,.20),vec3(.01,.015,.07),sm(-.3,.9,p.y));
+    c+=stars(p,16.)*.9+stars(p+4.,34.)*.5;
+    for(int i=0;i<4;i++) {
+        float f=float(i),x=p.x*1.5+f*.7;
+        float b=.10+f*.14+.09*sin(x*2.3+T*.13+f*2.)+.10*(ns(vec2(x*2.5+T*.09,f*7.))-.5);
+        float h=p.y-b;
+        float s=.35+1.1*ns(vec2(x*15.+ns(vec2(x*3.,T*.2))*4.,T*.4+f*5.));
+        float I=sm(-.16,.10,h)*exp(-max(h,0.)*(3.4-f*.35))*s;
+        c+=mix(vec3(.1,1.,.55),mix(vec3(.2,.55,1.),vec3(1.,.25,.8),f/3.),sm(.02,.5,h))*I*(.5+.2*B);
+    }
+    return c;
+}
+vec3 land(vec3 c,vec2 p) {
+    float m=-.30+.42*ridge(p.x,2.)*(.6+.8*abs(p.x));
+    float k=p.y-m;
+    vec3 r=mix(vec3(.05,.09,.17),vec3(.55,.75,.85),sm(.42,.62,fb(p*vec2(9.,5.)+p.y*6.)+(p.y+.16)*2.6));
+    r*=.55+.35*sm(-.05,.05,fb(p*7.)-fb(p*7.+vec2(.25,.12)));
+    c=mix(c,r,fil(k));
+    float u=p.x*20.;
+    float t=-.35+.05*ns(vec2(p.x*7.,1.))+.055*(1.-abs(fract(u)-.5)*2.)*(.5+h1(floor(u)));
+    return mix(c,vec3(.01,.03,.05),fil(p.y-t));
+}
+vec3 scene(vec2 p) {
+    float H=-.38;
+    vec3 c;
+    if(p.y>H)c=land(sky(p),p);
+    else {
+        float d=H-p.y;
+        vec2 q=vec2(p.x+(ns(vec2(p.x*7.,p.y*70.-T))-.5)*(.02+d*.12),H+d*.95);
+        c=land(sky(q),q)*vec3(.55,.68,.75);
+        c+=.05*sm(.72,.95,ns(vec2(p.x*9.+T*.2,p.y*90.)));
+    }
+    float g=-.88+.07*sin(p.x*5.+1.)+.02*ns(vec2(p.x*30.,0.));
+    vec2 t=p-vec2(.17,-.80);
+    c+=vec3(1.,.5,.15)*.35*exp(-length(t)*7.);
+    c=mix(c,vec3(.012,.025,.035)+vec3(.25,.11,.03)*exp(-length(t)*9.),fil(p.y-g));
+    float tt=max(abs(t.x)*1.25+t.y-.085,-t.y-.04);
+    vec3 w=mix(vec3(1.,.42,.1),vec3(1.,.83,.4),exp(-length(t+vec2(0.,.01))*16.))*(.9+.1*sin(T*3.));
+    w*=1.-.7*fil(abs(t.x)-.0025);
+    return mix(c,w,fil(tt));
+}
+
+float3 touch(float2 p) {
+    float3 c=float3(0.);
+    float a=M.z;
+    if(a<0.||a>1.8)return c;
+    float2 q=p-M.xy;
+    float r=length(q);
+    c+=float3(1.,.9,.7)*.38*exp(-abs(r-a*.24)*60.)*exp(-a*2.4);
+    for(int i=0;i<9;i++) {
+        float f=float(i);
+        float w=f*.698+h1(f+floor(M.x*90.))*.6;
+        float2 o=float2(cos(w),sin(w))*(.05+.20*h1(f*3.))*sqrt(a)-float2(0.,.09*a*a);
+        c+=(.6+.4*cos(float3(0.,2.,4.)+f))*.9*exp(-length(q-o)*130.)*(1.-a/1.8);
+    }
+    return c;
+}
+half4 picture(float2 xy) {
+    float2 p=(float2(xy.x,R.y-xy.y)-.5*R)/R.x/Z;
+    float3 c=scene(p)+touch(p);
+    c+=(h2(xy)-.5)/180.;
+    return half4(half3(clamp(c*G,0.,1.)),1.);
+}

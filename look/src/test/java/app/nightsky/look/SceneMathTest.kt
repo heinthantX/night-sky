@@ -11,7 +11,7 @@ class SceneMathTest {
     /** scenes.txt holds what the JavaScript in docs/preview.html computes (tools/golden.mjs). */
     @Test fun everyCellMatchesThePreview() {
         val cases = javaClass.getResourceAsStream("/scenes.txt")!!.bufferedReader().readLines()
-        assertEquals(Scene.entries.size * 3, cases.size)
+        assertEquals(Scene.entries.count { it.dots } * 3, cases.size)
         for (line in cases) {
             val f = line.split(';')
             val scene = Scene.valueOf(f[0])

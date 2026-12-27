@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,8 +49,9 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
     val allowed = remember(tick) { gate.settings.allowed }
     val guard = rememberGuard(gate)
     val startedAt = remember { Watch.prefs(context).getLong("started_at", 0) }
-    // Sorted when the list loads, not on every switch, so a row does not jump away under the finger.
-    val sorted = remember(apps) { apps?.let { AppLists.asleepFirst(it, gate::isAsleep) } }
+    // By name, so the letters on the right lead somewhere; the filters show only the sleeping ones.
+    val sorted = remember(apps) { apps?.let(AppLists::byName) }
+    val list = rememberLazyListState()
     val now = System.currentTimeMillis()
     val shown = AppLists.shown(
         sorted.orEmpty(), query, filter,
@@ -72,7 +75,8 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
     BackHandler(selecting) { leave() }
 
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp)) {
+        Box(Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = RailWidth + 4.dp), list) {
             item {
                 Title(stringResource(R.string.apps_title))
                 Note(stringResource(R.string.apps_note))
@@ -109,6 +113,12 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
                     },
                 )
             }
+        }
+        // The note and the search bar come first in the list; the bar stays on top and must not cover the row.
+        LetterRail(shown.map { it.label }) { i ->
+            val bar = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.size ?: 0
+            list.scrollToItem(2 + i, -bar)
+        }
         }
         if (selecting) FlowRow(
             Modifier.fillMaxWidth().background(Tile).padding(horizontal = 16.dp, vertical = 8.dp),

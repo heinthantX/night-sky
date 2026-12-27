@@ -36,7 +36,7 @@ object LockLinks {
         val nm = c.getSystemService(NotificationManager::class.java)
         val away = !c.getSystemService(PowerManager::class.java).isInteractive || c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val s = NightSky.gate(c).settings
-        val links = if (away && s.lockLinksOn) s.lockLinks else emptyList()
+        val links = if (away && s.lockLinksOn) s.lockLinks.filterNot { Shortcuts.isGone(c, it) } else emptyList()
         if (links.isEmpty()) return nm.cancel(ID)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, c.getString(R.string.lock_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -56,13 +56,19 @@ object LockLinks {
 
     fun name(c: Context, link: Link): String = when (link.kind) {
         Link.Kind.PAGE -> NightSky.gate(c).settings.homePages.firstOrNull { it.id == link.value }?.name.orEmpty()
-        Link.Kind.APP -> runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(link.value, 0)).toString() } }.getOrDefault(link.value)
+        Link.Kind.APP -> appName(c, link.value)
+        Link.Kind.SHORTCUT -> Shortcuts.find(c, link)?.let(Shortcuts::label) ?: appName(c, link.pkg.orEmpty())
     }
 
+    fun appName(c: Context, pkg: String): String =
+        runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
+
     fun icon(c: Context, link: Link, px: Int): Bitmap {
-        val asleep = link.kind == Link.Kind.APP && NightSky.gate(c).isAsleep(link.value)
+        Shortcuts.find(c, link)?.let { info -> Shortcuts.icon(c, info, px)?.let { return it } }
+        val pkg = link.pkg
+        val asleep = pkg != null && NightSky.gate(c).isAsleep(pkg)
         // A page has no package, so it gets the letter of its name.
-        return Icons.bitmap(c, px, if (link.kind == Link.Kind.APP) link.value else "page", name(c, link), asleep)
+        return Icons.bitmap(c, px, pkg ?: "page", name(c, link), asleep)
     }
 
     private fun row(c: Context, links: List<Link>, big: Boolean) =

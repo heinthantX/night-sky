@@ -1,0 +1,54 @@
+const float N = 60.;
+vec3 scene(vec2 p) {
+    float n=h2(floor(p*N)+.5);
+    vec3 c=vec3(step(.976,n)*(.35+.3*sin(T*(.5+n)+n*70.)));
+    c+=vec3(.45,.6,1.)*.30*pow(fb(p*2.4+vec2(T*.01,4.)),2.6);
+    vec2 q=(p-vec2(0.,.12))*rot(.42);
+    float R1=.215+.012*B;
+    float r=length(q);
+    vec2 e=vec2(q.x,q.y/.27);
+    float er=length(e),ea=atan(e.y,e.x);
+    float ring=sm(.285,.30,er)*sm(.475,.455,er)*(1.-.92*sm(.012,.0,abs(er-.392)-.004));
+    float part=.45+.75*ns(vec2(er*90.,1.))*(.65+.5*ns(vec2(ea*9.+T*(.9-er),er*50.)));
+    vec3 rc=mix(vec3(1.,.96,.88),vec3(.72,.78,.95),sm(.33,.45,er));
+    float sh=1.-.85*step(length(q-vec2(-.06,-.02)*1.2),R1*1.02)*step(0.,q.y);
+    bool inf=q.y<0.;
+    if(r<R1) {
+        vec3 z=vec3(q/R1,sqrt(max(0.,1.-r*r/(R1*R1))));
+        float la=asin(clamp(z.y,-1.,1.)),lo=atan(z.x,z.z)+T*.10;
+        float b=.5+.5*sin(la*11.+1.6*fb(vec2(lo*1.6,la*4.)));
+        b=.38+.62*b;
+        float sp=length(vec2(sin(lo-1.2)*cos(la)*1.,(la+.35)*1.7));
+        vec3 k=vec3(b);
+        if(cos(lo-1.2)>0.&&sp<.30)k=vec3(1.,.24,.19)*(.8+.3*sin(sp*30.));
+        float li=max(dot(z,normalize(vec3(-.55,.5,.65))),0.);
+        c=k*(.07+1.05*li);
+        c*=1.-.55*sm(.03,.0,abs(q.y+.035-.04*z.z))*step(0.,li);
+    }
+    if(ring>.02&&(inf||r>R1))c=mix(c,rc*part*sh,ring);
+    float a=T*.16;
+    vec2 o=vec2(.42*cos(a),.30*sin(a)*.5+.0);
+    float d=length(q-o*vec2(1.,1.)-vec2(0.,.16))*N;
+    c=mix(c,vec3(1.,.24,.19),sm(2.1,1.3,d));
+    return c;
+}
+
+half4 picture(float2 xy) {
+    float2 p=(float2(xy.x,R.y-xy.y)-.5*R)/R.x;
+    float2 g=(floor(p*N)+.5)/N;
+    float2 q=g/Z;
+    float3 c=scene(q);
+    float a=M.z;
+    if(a>0.&&a<2.) {
+        float r=length(q-M.xy);
+        c+=.75*sm(2.6/N,0.,abs(r-a*.42))*exp(-a*1.7);
+    }
+    c=clamp(c,0.,1.);
+    float l=max(c.x,max(c.y,c.z));
+    if(l<.012)return half4(0.,0.,0.,1.);
+    float d=length(p-g)*N;
+    float w=.06+.39*pow(l,.42);
+    w*=sm(.012,.06,l);
+    float e=.75*N/R.x;
+    return half4(half3(c/l*(.18+.82*l)*G*sm(w+e,w-e,d)),1.);
+}

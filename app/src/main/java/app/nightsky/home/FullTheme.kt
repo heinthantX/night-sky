@@ -37,19 +37,23 @@ object FullTheme {
     fun apps(c: Context): List<AppItem> =
         (Phone.apps(c) + AppItem(c.packageName, c.getString(R.string.app_name))).sortedBy { it.label.lowercase() }
 
-    /** Saves the first pages once, so shortcuts and the editor see the same ones. */
+    /** Saves the first pages and dock once, so shortcuts and the editor see the same ones. */
     fun ensurePages(c: Context, gate: Gate, apps: List<AppItem>) {
-        if (gate.settings.homePagesOrNull != null) return
+        val phone = c.getSystemService(TelecomManager::class.java).defaultDialerPackage
+        val sms = runCatching { Telephony.Sms.getDefaultSmsPackage(c) }.getOrNull()
         val camera = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).resolveActivity(c.packageManager)?.packageName
+        if (gate.settings.dockOrNull == null) gate.settings.dock = listOfNotNull(phone, sms, camera).filter { p -> apps.any { it.pkg == p } }
+        if (gate.settings.homePagesOrNull != null) return
         gate.settings.homePages = HomePages.defaults(
             Triple(c.getString(R.string.page_home), c.getString(R.string.page_messages), c.getString(R.string.page_tools)),
-            listOf(
-                c.getSystemService(TelecomManager::class.java).defaultDialerPackage,
-                runCatching { Telephony.Sms.getDefaultSmsPackage(c) }.getOrNull(), camera, c.packageName,
-            ),
+            listOf(phone, sms, camera, c.packageName),
             apps.map { it.pkg }, AppLists.drawerDefault(apps),
         )
     }
+
+    /** The pinned apps that are still on the phone; a removed one must not hold a place nobody can free. */
+    fun dock(c: Context, gate: Gate): List<String> =
+        gate.settings.dock.filter { runCatching { c.packageManager.getApplicationInfo(it, 0) }.isSuccess }
 
     fun launch(c: Context, pkg: String) {
         val intent = c.packageManager.getLaunchIntentForPackage(pkg) ?: return
@@ -66,5 +70,6 @@ object FullTheme {
     fun open(c: Context, link: Link) = when (link.kind) {
         Link.Kind.APP -> launch(c, link.value)
         Link.Kind.PAGE -> c.startActivity(pageIntent(c, link.value))
+        Link.Kind.SHORTCUT -> Shortcuts.open(c, link)
     }
 }

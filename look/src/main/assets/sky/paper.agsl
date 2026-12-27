@@ -1,0 +1,95 @@
+vec3 pal(vec3 n,vec3 r,vec3 d,vec3 s,float h) {
+    vec3 c=mix(n,r,sm(.18,.27,h));
+    c=mix(c,d,sm(.27,.38,h));
+    c=mix(c,s,sm(.66,.76,h));
+    return mix(c,n,sm(.77,.87,h));
+}
+vec3 scene(vec2 p) {
+    float h=H;
+    vec3 top=pal(vec3(.05,.07,.22),vec3(.42,.45,.72),vec3(.32,.68,.90),vec3(.42,.25,.55),h),lo=pal(vec3(.16,.18,.42),vec3(1.,.70,.58),vec3(.80,.93,.95),vec3(1.,.55,.36),h);
+    float day=sm(.2,.3,h)*sm(.85,.74,h);
+    vec3 c=mix(lo,top,sm(-.35,.9,p.y));
+    for(int i=0;i<3;i++) {
+        float r=.32+.2*float(i);
+        c+=.022*sm(.004,-.004,length(p-vec2(0.,-.1))-r-.15);
+    }
+    c+=stars(p,15.)*(1.-day);
+    float a=(h-.25)*6.2832;
+    vec2 sn=vec2(-.42*cos(a),-.25+.85*sin(a)),mn=vec2(.42*cos(a),-.25-.85*sin(a));
+    float d=length(p-sn);
+    c+=vec3(1.,.7,.35)*.28*exp(-d*5.)*day;
+    c*=1.-.18*sm(.115,.085,length(p-sn-vec2(.012,-.016)));
+    c=mix(c,vec3(1.,.83,.38),fil(d-.095));
+    c=mix(c,vec3(1.,.90,.55),fil(d-.072));
+    d=length(p-mn);
+    c=mix(c,vec3(.95,.94,.86),fil(max(d-.085,.078-length(p-mn-vec2(.036,.022)))));
+    for(int i=0;i<4;i++) {
+        float f=float(i);
+        vec2 o=vec2(mod(h1(f*3.)*1.6+T*(.012+.006*f),1.7)-.85,.62-.26*f+.07*h1(f));
+        vec2 q=(p-o)/(1.-.13*f);
+        float b=min(min(length(q)-.05,length(q-vec2(.055,-.012))-.036),min(length(q+vec2(.056,.012))-.034,box(q-vec2(0.,-.032),vec2(.085,.015))));
+        c*=1.-.15*sm(.03,-.01,min(min(length(q+vec2(-.01,.014))-.05,1.),box(q-vec2(.01,-.046),vec2(.085,.015))));
+        c=mix(c,mix(vec3(.42,.44,.66),vec3(1.,.99,.96),day),fil(b));
+    }
+    for(int i=0;i<3;i++) {
+        float f=float(i),s=1.-.25*f;
+        vec2 o=vec2(-.22+.24*f+.03*sin(T*.21+f*2.),.18+.21*f-.42*step(1.5,f)*0.+.035*sin(T*.5+f*2.1));
+        vec2 q=(p-o)/s;
+        float e=ell(q-vec2(0.,.02),vec2(.082,.092));
+        e=min(e,max(max(abs(q.x)+(-q.y-.05)*-.0-.052-(q.y+.05)*.6,-q.y-.095),q.y+.03));
+        vec3 C=i==0?vec3(.93,.28,.25):i==1?vec3(.98,.68,.20):vec3(.22,.55,.62);
+        float st=step(.5,fract(asin(clamp(q.x/.083,-1.,1.))*1.45+.25));
+        C=mix(C,vec3(1.,.95,.86),st);
+        C*=mix(.62,1.,day)*(1.-.25*sm(-.02,.09,q.x));
+        C+=vec3(1.,.5,.15)*(1.-day)*.5*exp(-length(q+vec2(0.,.07))*14.);
+        c=mix(c,vec3(.35,.22,.18),fil((min(seg(q,vec2(-.034,-.09),vec2(-.018,-.135)),seg(q,vec2(.034,-.09),vec2(.018,-.135)))-.0022)*s));
+        c=mix(c,C,fil(e*s));
+        c=mix(c,vec3(.55,.34,.22),fil(box(q-vec2(0.,-.150),vec2(.023,.017))*s));
+    }
+    for(int i=0;i<6;i++) {
+        float f=float(i),k=f/5.;
+        float x=p.x*(1.6+.55*f)+f*3.7;
+        float y=-.20-.145*f+.075*sin(x*1.7)+.055*sin(x*3.1+f)+.03*ns(vec2(x*4.,f));
+        float d=p.y-y;
+        c*=1.-.30*sm(.045,0.,d)*step(0.,d);
+        vec3 C=mix(pal(vec3(.20,.24,.48),vec3(.86,.62,.68),vec3(.55,.80,.72),vec3(.86,.45,.45),h),pal(vec3(.03,.05,.13),vec3(.22,.24,.40),vec3(.06,.36,.38),vec3(.26,.12,.30),h),k);
+        C*=.96+.06*ns(p*180.);
+        C+=.07*sm(-.010,0.,d);
+        c=mix(c,C,fil(d));
+        if(i==2||i==3||i==4) {
+            float n=11.-f,g=p.x*n+f*.4,id=floor(g);
+            float tx=(id+.5-f*.4)/n;
+            float X=tx*(1.6+.55*f)+f*3.7;
+            float ty=-.20-.145*f+.075*sin(X*1.7)+.055*sin(X*3.1+f)+.03*ns(vec2(X*4.,f));
+            vec2 q=p-vec2(tx,ty);
+            float sz=.030+.028*h1(id+f*9.);
+            if(h1(id*2.+f)>.35) {
+                float t=max(abs(q.x)*2.3+q.y-sz*1.9,-q.y+.004);
+                c=mix(c,C*.72+vec3(0.,.02,.01),fil(t*.5));
+            }
+        }
+    }
+    return c;
+}
+
+float3 touch(float2 p) {
+    float3 c=float3(0.);
+    float a=M.z;
+    if(a<0.||a>1.8)return c;
+    float2 q=p-M.xy;
+    float r=length(q);
+    c+=float3(1.,.9,.7)*.38*exp(-abs(r-a*.24)*60.)*exp(-a*2.4);
+    for(int i=0;i<9;i++) {
+        float f=float(i);
+        float w=f*.698+h1(f+floor(M.x*90.))*.6;
+        float2 o=float2(cos(w),sin(w))*(.05+.20*h1(f*3.))*sqrt(a)-float2(0.,.09*a*a);
+        c+=(.6+.4*cos(float3(0.,2.,4.)+f))*.9*exp(-length(q-o)*130.)*(1.-a/1.8);
+    }
+    return c;
+}
+half4 picture(float2 xy) {
+    float2 p=(float2(xy.x,R.y-xy.y)-.5*R)/R.x/Z;
+    float3 c=scene(p)+touch(p);
+    c+=(h2(xy)-.5)/180.;
+    return half4(half3(clamp(c*G,0.,1.)),1.);
+}

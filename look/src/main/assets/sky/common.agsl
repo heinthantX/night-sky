@@ -1,0 +1,63 @@
+uniform float2 R;
+uniform float T;
+uniform float B;
+uniform float3 M;
+uniform float H;
+uniform float Z;
+uniform float G;
+uniform float K;
+uniform float Q[12];
+
+float h1(float n) {
+    return fract(sin(n*127.1)*43758.5453);
+}
+float h2(vec2 p) {
+    // Small steps only: larger ones give seams between the noise cells on some phones.
+    vec3 q=fract(p.xyx*.1031);
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+float ns(vec2 p) {
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);
+}
+float fb(vec2 p) {
+    float a=.5,s=0.;
+    for(int i=0;i<4;i++) {
+        s+=a*ns(p);
+        p=p*2.03+7.1;
+        a*=.5;
+    }
+    return s;
+}
+mat2 rot(float a) {
+    float c=cos(a),s=sin(a);
+    return mat2(c,-s,s,c);
+}
+float sm(float a,float b,float x) {
+    float t=clamp((x-a)/(b-a),0.,1.);
+    return t*t*(3.-2.*t);
+}
+float fil(float d) {
+    return sm(1.5/R.x,-1.5/R.x,d);
+}
+float seg(vec2 p,vec2 a,vec2 b) {
+    vec2 q=p-a,e=b-a;
+    return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.));
+}
+float ell(vec2 p,vec2 r) {
+    float k=length(p/r);
+    return k*(k-1.)/max(length(p/(r*r)),1e-4);
+}
+float box(vec2 p,vec2 b) {
+    vec2 d=abs(p)-b;
+    return length(max(d,0.))+min(max(d.x,d.y),0.);
+}
+float stars(vec2 p,float n) {
+    vec2 g=p*n,i=floor(g),f=fract(g)-.5;
+    float h=h2(i+3.7);
+    vec2 o=(vec2(h2(i+9.1),h2(i+17.3))-.5)*.7;
+    float r=.03+.09*h*h;
+    return step(.55,h)*sm(r,0.,length(f-o))*(.55+.45*sin(T*(1.+h*2.)+h*50.));
+}

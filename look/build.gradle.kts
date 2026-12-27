@@ -18,5 +18,7 @@ if (file("local").isDirectory) {
 kotlin { jvmToolchain(21) }
 dependencies {
     api(project(":core"))
+    // Draws an SVG file into a picture; needs no network.
+    implementation("com.caverock:androidsvg-aar:1.4")
     testImplementation("junit:junit:4.13.2")
 }

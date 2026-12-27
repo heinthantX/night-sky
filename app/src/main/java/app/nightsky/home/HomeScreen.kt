@@ -2,7 +2,6 @@ package app.nightsky.home
 
 import android.appwidget.AppWidgetHost
 import android.content.Intent
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -14,13 +13,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -34,7 +34,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -50,20 +49,19 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.nightsky.AppItem
 import app.nightsky.AppLists
+import app.nightsky.Phone
+import app.nightsky.Pull
 import app.nightsky.R
 import app.nightsky.core.Gate
 import app.nightsky.core.HomePage
-import app.nightsky.look.DotGlyph
 import app.nightsky.look.Look
 import app.nightsky.ui.Character
 import app.nightsky.ui.LineButton
-import app.nightsky.ui.NativeCanvas
+import app.nightsky.ui.LetterRail
+import app.nightsky.ui.RailWidth
 import app.nightsky.ui.Note
 import app.nightsky.ui.SearchBox
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,7 +93,8 @@ fun HomeScreen(gate: Gate, resumes: Int, wanted: Pair<Int, String>, widgets: App
     BackHandler { if (all) all = false else toFirst++ }
     val setup = { edit: String? -> context.startActivity(Intent(context, HomeSetupActivity::class.java).putExtra("edit", edit)) }
     // Another app's wallpaper can be bright, so white text gets a darker ground on it.
-    val shade = if (remember(resumes) { Look.isWallpaperOn(context) }) 0.25f else 0.5f
+    val shade = if (remember(resumes) { Look.isWallpaperOn(context) }) (if (remember(rev) { gate.settings.picture.bright }) 0.34f else 0.2f) else 0.5f
+    val dock = remember(rev, apps) { gate.settings.dock.mapNotNull { pkg -> apps?.firstOrNull { it.pkg == pkg } } }
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (all) 0.92f else shade)).safeDrawingPadding()) {
         if (all) AllApps(gate, apps, rev) { all = false }
@@ -108,6 +107,29 @@ fun HomeScreen(gate: Gate, resumes: Int, wanted: Pair<Int, String>, widgets: App
                     if (pages.size > 1) PageDots(pages.map { it.name }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
                 }
                 LineButton(stringResource(R.string.all_apps)) { all = true }
+            }
+            if (dock.isNotEmpty()) Dock(gate, dock, rev)
+        }
+    }
+}
+
+/** The apps that stay at the bottom of every page. */
+@Composable
+private fun Dock(gate: Gate, apps: List<AppItem>, rev: Long) {
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp), Arrangement.SpaceEvenly) {
+        apps.forEach { app ->
+            key(app.pkg) {
+                var menu by remember { mutableStateOf(false) }
+                val hold = stringResource(R.string.options)
+                Box(
+                    Modifier.size(60.dp).combinedClickable(onLongClickLabel = hold, onLongClick = { menu = true }) { FullTheme.launch(context, app.pkg) }
+                        .semantics { contentDescription = app.label; role = Role.Button },
+                    Alignment.Center,
+                ) {
+                    Character(app, remember(rev) { gate.isAsleep(app.pkg) }, 52)
+                    AppMenu(gate, app, menu) { menu = false }
+                }
             }
         }
     }
@@ -175,17 +197,17 @@ private fun PageView(
     widgets: AppWidgetHost, setup: (String?) -> Unit, openAll: () -> Unit,
 ) {
     val context = LocalContext.current
-    val pull = with(LocalDensity.current) { 60.dp.toPx() }
-    val up = remember(pull) { SwipeUp(pull, openAll) }
-    BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(up)) {
+    val pull = rememberPull(up = openAll) { Phone.openNotifications(context) }
+    BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(pull)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
                 .pointerInput(Unit) { detectTapGestures(onLongPress = { setup(null) }) }.padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (first) Clock() else Text(page.name, style = MaterialTheme.typography.headlineLarge)
+            if (first) Clock(remember(rev) { gate.settings.clockFace })
+            else Text(page.name, style = MaterialTheme.typography.headlineLarge.copy(shadow = OnPicture))
             Spacer(Modifier.height(12.dp))
-            PageWidget(widgets, page.id, resumes)
+            PageWidgets(widgets, page.id, resumes)
             Spacer(Modifier.weight(1f))
             val shown = page.apps.mapNotNull { pkg -> apps?.firstOrNull { it.pkg == pkg } }
             if (apps != null && shown.isEmpty()) Note(stringResource(R.string.page_empty))
@@ -193,31 +215,31 @@ private fun PageView(
                 var menu by remember(app.pkg) { mutableStateOf(false) }
                 Box {
                     AppLine(app, remember(rev, app.pkg) { gate.isAsleep(app.pkg) }, stringResource(R.string.options), { menu = true })
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text(stringResource(R.string.page_take_off)) }, {
-                            menu = false
-                            gate.settings.homePages = gate.settings.homePages.map { if (it.id == page.id) it.copy(apps = it.apps - app.pkg) else it }
-                        })
-                        DropdownMenuItem({ Text(stringResource(R.string.page_edit)) }, { menu = false; setup(page.id) })
-                        DropdownMenuItem({ Text(stringResource(R.string.app_info)) }, { menu = false; FullTheme.info(context, app.pkg) })
-                    }
+                    AppMenu(gate, app, menu, page, { setup(page.id) }) { menu = false }
                 }
             }
         }
     }
 }
 
-/** Opens the app list when the user keeps pulling up and the page has nothing left to scroll. */
-private class SwipeUp(private val needed: Float, private val open: () -> Unit) : NestedScrollConnection {
-    private var pulled = 0f
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput) pulled = if (available.y < 0) pulled - available.y else 0f
-        return Offset.Zero
-    }
-    override suspend fun onPreFling(available: Velocity): Velocity {
-        if (pulled > needed) open()
-        pulled = 0f
-        return Velocity.Zero
+/** Pull down past the top for [down], at once; pull up past the end and let go for [up]. */
+@Composable
+private fun rememberPull(up: () -> Unit = {}, down: () -> Unit): NestedScrollConnection {
+    val needed = with(LocalDensity.current) { 60.dp.toPx() }
+    val opens by rememberUpdatedState(up)
+    val closes by rememberUpdatedState(down)
+    return remember(needed) {
+        object : NestedScrollConnection {
+            private val pull = Pull(needed)
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && pull.move(consumed.y, available.y)) closes()
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pull.end()) opens()
+                return Velocity.Zero
+            }
+        }
     }
 }
 
@@ -232,48 +254,40 @@ private fun AppLine(app: AppItem, asleep: Boolean, holdLabel: String, hold: () -
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Character(app, asleep, 44)
-        Text(app.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(app.label, style = MaterialTheme.typography.titleLarge.copy(shadow = OnPicture), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
+/** Every app. The search sits at the bottom, by the thumb and above the keyboard; pull down for the home page. */
 @Composable
-private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, opened: () -> Unit) {
+private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, close: () -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
-        SearchBox(query) { query = it }
-        if (apps == null) Note(stringResource(R.string.loading))
-        LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
-            items(AppLists.search(apps.orEmpty(), query), key = { it.pkg }) { app ->
-                AppLine(app, remember(rev, app.pkg) { gate.isAsleep(app.pkg) }, stringResource(R.string.app_info), { FullTheme.info(context, app.pkg) }, opened)
+    val list = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+    val pull = rememberPull(down = close)
+    val shown = remember(apps, query) { AppLists.search(apps.orEmpty(), query) }
+    LaunchedEffect(Unit) { if (gate.settings.searchFirst) focus.requestFocus() }
+    LaunchedEffect(query) { list.scrollToItem(0) }
+    fun open(app: AppItem) { FullTheme.launch(context, app.pkg); close() }
+    Column(Modifier.fillMaxSize().imePadding().padding(start = 24.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
+        if (apps == null) Note(stringResource(R.string.loading)) else if (shown.isEmpty()) Note(stringResource(R.string.no_match))
+        Box(Modifier.weight(1f).nestedScroll(pull)) {
+            LazyColumn(
+                Modifier.fillMaxSize().padding(end = RailWidth), list,
+                // The few matches of a search sit right above the words typed.
+                verticalArrangement = if (query.isBlank()) Arrangement.Top else Arrangement.Bottom,
+            ) {
+                items(shown, key = { it.pkg }) { app ->
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        AppLine(app, remember(rev, app.pkg) { gate.isAsleep(app.pkg) }, stringResource(R.string.options), { menu = true }, close)
+                        AppMenu(gate, app, menu) { menu = false }
+                    }
+                }
             }
+            LetterRail(shown.map { it.label }) { list.scrollToItem(it) }
         }
+        SearchBox(query, Modifier.padding(top = 8.dp, end = 16.dp).focusRequester(focus), { shown.firstOrNull()?.takeIf { query.isNotBlank() }?.let(::open) }) { query = it }
     }
-}
-
-/** Hours and minutes as dots, with the date below. */
-@Composable
-private fun Clock() {
-    val context = LocalContext.current
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now()
-            // A short step also follows a changed clock or time zone.
-            delay(1_000L * (if (now.second >= 50) 1 else 10))
-        }
-    }
-    val time = now.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "hh:mm"))
-    val rows = remember(time) { clockRows(time) }
-    val locale = LocalConfiguration.current.locales[0]
-    NativeCanvas(Modifier.padding(top = 12.dp).width(236.dp).height(236.dp * rows.size / rows[0].length).semantics { contentDescription = time }) { canvas, w, _ ->
-        DotGlyph.draw(canvas, rows, 0f, 0f, w, android.graphics.Color.WHITE)
-    }
-    Text(now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)), Modifier.padding(top = 10.dp), color = Color.White)
-}
-
-/** "02:56" as rows of dots; one empty column between signs. */
-internal fun clockRows(time: String): List<String> {
-    val signs = time.map { ch -> if (ch == ':') List(7) { y -> if (y == 2 || y == 4) "1" else "." } else DotGlyph.digits(ch.digitToInt()) }
-    return List(7) { y -> signs.joinToString(".") { it[y] } }
 }

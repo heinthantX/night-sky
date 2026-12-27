@@ -31,7 +31,7 @@ import app.nightsky.R
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppSearch(query: String, onQuery: (String) -> Unit, filter: AppFilter, onFilter: (AppFilter) -> Unit) {
-    SearchBox(query, onQuery)
+    SearchBox(query, onChange = onQuery)
     FlowRow(
         Modifier.padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),

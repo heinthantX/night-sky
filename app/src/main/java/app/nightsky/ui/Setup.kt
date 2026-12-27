@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -100,9 +102,8 @@ private fun Review(gate: Gate, resumes: Int) {
         awake = ArrayList(apps.filterNot { Sleepy.byDefault(it.pkg, it.category, it.pkg in browsers) }.map { it.pkg })
     }
     val chosen = awake?.toSet()
-    val sorted = remember(apps, chosen != null) {
-        apps?.let { list -> AppLists.asleepFirst(list) { it !in locked && it !in chosen.orEmpty() } }
-    }
+    val sorted = remember(apps) { apps?.let(AppLists::byName) }
+    val list = rememberLazyListState()
     val shown = AppLists.shown(
         sorted.orEmpty(), query, filter,
         // Nothing is new before the first Start.
@@ -111,7 +112,8 @@ private fun Review(gate: Gate, resumes: Int) {
     fun setShown(on: Boolean) {
         awake = ArrayList(Batch.apply(chosen.orEmpty(), shown.map { it.pkg }, locked, on))
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = RailWidth + 4.dp), list) {
         item {
             Title(stringResource(R.string.review_title))
             Note(stringResource(R.string.review_note))
@@ -136,6 +138,8 @@ private fun Review(gate: Gate, resumes: Int) {
                 scope.launch { start(context, gate, apps.orEmpty(), chosen.orEmpty()) }
             }
         }
+    }
+    LetterRail(shown.map { it.label }) { list.scrollToItem(1 + it) }
     }
 }
 

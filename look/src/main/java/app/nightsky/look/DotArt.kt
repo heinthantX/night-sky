@@ -15,9 +15,6 @@ internal object Paints {
 
 /** The dot wallpaper of docs/preview.html. [moods] are the lit dots. */
 object DotArt {
-    /** How large the picture is when the lungs are [full], 0 to 1: it grows with "in" and settles with "out". */
-    fun breathZoom(full: Float) = 0.8f + 0.42f * full.coerceIn(0f, 1f)
-
     private const val SOFT_RED = 0xFF5A50
 
     fun draw(

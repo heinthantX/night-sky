@@ -1,0 +1,88 @@
+vec3 scene(vec2 p) {
+    vec3 c=mix(vec3(1.,.62,.42),vec3(.93,.38,.50),sm(-.8,-.1,p.y));
+    c=mix(c,vec3(.35,.22,.55),sm(-.15,.5,p.y));
+    c=mix(c,vec3(.09,.09,.30),sm(.4,1.1,p.y));
+    c+=stars(p,17.)*sm(.2,.9,p.y);
+    float sd=length(p-vec2(.2,-.38));
+    c+=vec3(1.,.6,.3)*.4*exp(-sd*4.);
+    c=mix(c,vec3(1.,.88,.62),sm(.142,.138,sd));
+    for(int i=0;i<2;i++) {
+        float f=float(i);
+        float e=-.36-f*.10+.17*fb(vec2(p.x*(2.6+f)+T*(.012+.01*f)+f*9.,f*3.+T*.01));
+        c=mix(c,mix(vec3(.98,.55,.52),vec3(.85,.40,.55),f)+.16*sm(-.10,0.,p.y-e),sm(.012,-.012,p.y-e));
+    }
+    vec2 o=vec2(-.035+.03*sin(T*.13),.12+.035*sin(T*.45)+.03*B);
+    float s=.335;
+    vec2 q=(p-o)/s*rot(.05*sin(T*.45+1.));
+    float wv=sin(T*.9-q.x*1.3);
+    q.y-=.11*wv*sm(-.2,1.4,q.x)+.10*sm(.2,1.3,q.x);
+    float e=1.5/R.x/s;
+    vec3 W1=vec3(.16,.22,.46),W2=vec3(.80,.78,.90);
+    vec2 g=q-vec2(1.10,.02);
+    for(int k=0;k<2;k++) {
+        float sg=k==0?1.:-1.;
+        vec2 z=(g-vec2(.10,.085*sg))*rot(-sg*.95);
+        c=mix(c,W1*1.12,sm(e,-e,ell(z,vec2(.20,.062))));
+    }
+    float X=clamp(q.x,-1.,1.15),bx=max(0.,1.-pow(abs((X-.07)/1.09),2.4));
+    float up=.27*pow(bx,.5)*mix(1.,.16,sm(-.1,1.05,q.x)),dn=.36*pow(bx,.5)*mix(1.,.11,sm(-.35,.95,q.x));
+    float d=q.y>0.?q.y-up:-q.y-dn;
+    d=max(d,abs(q.x-.075)-1.09);
+    float hy=.27;
+    vec2 hs=q-vec2(-.18,up+.055);
+    if(hs.y>-.1&&abs(hs.x)<.4) {
+        c=mix(c,vec3(.98,.90,.78),sm(e,-e,box(hs,vec2(.068,.06))));
+        c=mix(c,vec3(.85,.27,.25),sm(e,-e,max(abs(hs.x)*.85+hs.y-.125,.055-hs.y)));
+        c=mix(c,vec3(1.,.8,.3),sm(e,-e,box(hs-vec2(.028,.005),vec2(.017,.019))));
+        c=mix(c,vec3(.45,.25,.2),sm(e,-e,box(hs-vec2(-.026,-.018),vec2(.015,.035))));
+        vec2 sk=hs-vec2(.045,.13);
+        for(int k=0;k<3;k++) {
+            float u=fract(T*.22+float(k)*.33);
+            c=mix(c,vec3(1.,.93,.92),.55*(1.-u)*sm(e*3.,-e*3.,length(sk-vec2(u*.13+.02*sin(u*9.),u*.25))-.018-.03*u));
+        }
+        vec2 tr=hs-vec2(.17,-.01);
+        c=mix(c,vec3(.35,.22,.2),sm(e,-e,box(tr,vec2(.009,.06))));
+        c=mix(c,vec3(.22,.55,.42),sm(e,-e,min(length(tr-vec2(0.,.10))-.062,length(tr-vec2(.045,.07))-.042)));
+    }
+    vec3 C=mix(W1*.8,W1*1.55,sm(-.1,.3,q.y));
+    float be=sm(-.045,-.075,q.y+.05*sin(q.x*2.+1.)+.10*sm(-.1,.8,q.x));
+    C=mix(C,W2*(.80+.20*sm(-.35,.35,sin(q.y*85.+q.x*5.))),be*sm(.75,.25,q.x));
+    C+=vec3(.55,.45,.5)*sm(.055,.0,abs(d+.012))*sm(-.02,.1,q.y)*.55;
+    C+=vec3(.8,.9,1.)*stars(q+3.,9.)*sm(.02,.09,q.y)*.9;
+    c=mix(c,C,sm(e,-e,d));
+    float bl=step(.04,fract(T*.19));
+    vec2 ey=q-vec2(-.70,-.035);
+    c=mix(c,vec3(.04,.04,.10),sm(e,-e,ell(ey,vec2(.030,max(.032*bl,.006)))));
+    c=mix(c,vec3(1.),sm(e,-e,length(ey-vec2(-.008,.011))-.009)*bl);
+    c=mix(c,W1*.62,sm(e,-e,abs(seg(q,vec2(-.97,-.10),vec2(-.62,-.115)))-.006));
+    vec2 fn=(q-vec2(-.28,-.33))*rot(.75+.22*sin(T*.9));
+    c=mix(c,W1*.95,sm(e,-e,ell(fn,vec2(.25,.075))));
+    for(int i=0;i<3;i++) {
+        float f=float(i);
+        float ed=-.62-f*.16+.22*fb(vec2(p.x*(2.1+f*.4)+T*(.03+.02*f)+f*5.,f*7.+T*.015));
+        c=mix(c,mix(vec3(1.,.78,.70),vec3(.72,.42,.62),f/2.)+.14*sm(-.09,0.,p.y-ed),sm(.014,-.014,p.y-ed));
+    }
+    return c;
+}
+
+float3 touch(float2 p) {
+    float3 c=float3(0.);
+    float a=M.z;
+    if(a<0.||a>1.8)return c;
+    float2 q=p-M.xy;
+    float r=length(q);
+    c+=float3(1.,.9,.7)*.38*exp(-abs(r-a*.24)*60.)*exp(-a*2.4);
+    for(int i=0;i<9;i++) {
+        float f=float(i);
+        float w=f*.698+h1(f+floor(M.x*90.))*.6;
+        float2 o=float2(cos(w),sin(w))*(.05+.20*h1(f*3.))*sqrt(a)-float2(0.,.09*a*a);
+        c+=(.6+.4*cos(float3(0.,2.,4.)+f))*.9*exp(-length(q-o)*130.)*(1.-a/1.8);
+    }
+    return c;
+}
+half4 picture(float2 xy) {
+    float2 p=(float2(xy.x,R.y-xy.y)-.5*R)/R.x/Z;
+    float3 c=scene(p)+touch(p);
+    c+=(h2(xy)-.5)/180.;
+    return half4(half3(clamp(c*G,0.,1.)),1.);
+}

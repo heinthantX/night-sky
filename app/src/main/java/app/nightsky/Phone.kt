@@ -1,5 +1,6 @@
 package app.nightsky
 
+import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.usage.UsageEvents
@@ -19,6 +20,13 @@ import java.time.ZoneId
 
 /** Reads from Android about apps, usage and permissions. */
 object Phone {
+    /** Pulls down the notification panel. Android has no public call for it, so it may do nothing on some phones. */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun openNotifications(c: Context) = runCatching {
+        val bar = c.getSystemService("statusbar")
+        bar.javaClass.getMethod("expandNotificationsPanel").invoke(bar)
+    }.isSuccess
+
     private fun launcherIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
     private fun query(c: Context, i: Intent, flags: Int = 0) =

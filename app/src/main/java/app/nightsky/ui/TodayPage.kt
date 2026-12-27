@@ -1,16 +1,6 @@
 package app.nightsky.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,30 +11,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.nightsky.Looser
 import app.nightsky.Phone
 import app.nightsky.R
 import app.nightsky.Watch
 import app.nightsky.core.Gate
-import app.nightsky.core.Outcome
 import app.nightsky.core.Part
-import app.nightsky.core.Reason
 import app.nightsky.core.Suggestion
-import app.nightsky.core.Week
 import app.nightsky.quiet.HeldStore
-import java.time.format.TextStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -123,30 +103,6 @@ private fun TimeInSleepingApps(gate: Gate, tick: Long) {
 }
 
 @Composable
-private fun WeekView(week: Week) {
-    Heading(stringResource(R.string.outcomes_title))
-    CountRow(stringResource(R.string.outcome_back), week.count(Outcome.BACK), Color.White)
-    CountRow(stringResource(R.string.outcome_in), week.count(Outcome.WENT_IN), Color(0xFF8D8D8D))
-    CountRow(stringResource(R.string.outcome_skipped), week.count(Outcome.SKIPPED), Red)
-    Heading(stringResource(R.string.why_title))
-    Reason.entries.forEach { CountRow(reasonName(it), week.count(it), Red) }
-    Heading(stringResource(R.string.when_title))
-    Heat(week)
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CountRow(label: String, n: Int, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(label, Modifier.weight(1f))
-        Text("$n", fontWeight = FontWeight.Bold)
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(n.coerceAtMost(120)) { Dot(color) }
-    }
-}
-
-@Composable
 fun partName(part: Part) = stringResource(
     when (part) {
         Part.MORNING -> R.string.part_morning
@@ -156,37 +112,6 @@ fun partName(part: Part) = stringResource(
         Part.NIGHT -> R.string.part_night
     },
 )
-
-@Composable
-private fun Heat(week: Week) {
-    val most = Part.entries.maxOf { p -> week.days.maxOf { week.cell(p, it) } }.coerceAtLeast(1)
-    val locale = LocalConfiguration.current.locales[0]
-    Row(Modifier.fillMaxWidth()) {
-        Box(Modifier.width(96.dp))
-        week.days.forEach {
-            Text(it.dayOfWeek.getDisplayName(TextStyle.NARROW, locale), Modifier.weight(1f), textAlign = TextAlign.Center)
-        }
-    }
-    Part.entries.forEach { part ->
-        val name = partName(part)
-        val spoken = name + ": " + week.days.joinToString {
-            it.dayOfWeek.getDisplayName(TextStyle.SHORT, locale) + " " + week.cell(part, it)
-        }
-        Row(
-            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(name, Modifier.width(96.dp))
-            week.days.forEach { day ->
-                val n = week.cell(part, day)
-                Box(Modifier.weight(1f).size(34.dp), contentAlignment = Alignment.Center) {
-                    val dot = if (n == 0) 3f else 8f + 22f * n / most
-                    Box(Modifier.size(dot.dp).background(if (part == Part.NIGHT) Red else Color.White, CircleShape))
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun Tip(gate: Gate, tip: Suggestion?) {

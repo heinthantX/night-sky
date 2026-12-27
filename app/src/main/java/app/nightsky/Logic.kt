@@ -1,6 +1,8 @@
 package app.nightsky
 
+import app.nightsky.core.Part
 import app.nightsky.core.Rules
+import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -83,6 +85,16 @@ object Breath {
 
     /** The same curve from 0, lungs empty, to 1, lungs full. */
     fun full(seconds: Float) = curve(seconds) / PEAK
+}
+
+/** The table of the week: seven days across, the parts of a day down. */
+object WeekGrid {
+    /** The day and part under a point; the head row gives the day alone, the names at the left nothing. Too high or low stays at the edge. */
+    fun at(x: Float, y: Float, width: Float, label: Float, head: Float, cell: Float, days: Int): Pair<Int, Part?>? {
+        if (x < label || width <= label) return null
+        val day = ((x - label) / (width - label) * days).toInt().coerceIn(0, days - 1)
+        return day to if (y < head) null else Part.entries[((y - head) / cell).toInt().coerceIn(0, Part.entries.size - 1)]
+    }
 }
 
 object Skipping {
@@ -188,9 +200,66 @@ object AppLists {
             }
         }
 
+    fun byName(apps: List<AppItem>) = apps.sortedBy { it.label.lowercase() }
+
     fun asleepFirst(apps: List<AppItem>, isAsleep: (String) -> Boolean) =
         apps.sortedWith(compareBy({ !isAsleep(it.pkg) }, { it.label.lowercase() }))
 
     fun isNew(app: AppItem, startedAt: Long, now: Long) =
         startedAt > 0 && app.installedAt > startedAt && now - app.installedAt < NEW_FOR_MS
+}
+
+/** The letters beside an app list. A to Z always stand there in order; a letter without an app is skipped by the finger. */
+object Letters {
+    fun of(label: String): String {
+        val first = Normalizer.normalize(label.trim(), Normalizer.Form.NFD).firstOrNull() ?: return "#"
+        // Digits and signs share one place; every other script keeps its own first letter.
+        return if (first.isLetter()) first.uppercase() else "#"
+    }
+
+    fun sections(labels: List<String>): List<Pair<String, Int>> =
+        labels.mapIndexed { i, label -> of(label) to i }.distinctBy { it.first }
+
+    /** Every letter to show, with the place of its first app, or null when it has none. */
+    fun rail(labels: List<String>): List<Pair<String, Int?>> {
+        val there = sections(labels).toMap()
+        val latin = ('A'..'Z').map { it.toString() }
+        return listOfNotNull(there["#"]?.let { "#" to it }) + latin.map { it to there[it] } +
+            (there - latin.toSet() - "#").toList()
+    }
+
+    /** The closest letter that has an app, seen from [at]; the later one when two are equally close. -1 when there is none. */
+    fun nearest(rail: List<Pair<String, Int?>>, at: Int): Int =
+        rail.indices.filter { rail[it].second != null }.minWithOrNull(compareBy({ kotlin.math.abs(it - at) }, { -it })) ?: -1
+}
+
+/**
+ * Tells a pull past the end of a page from normal scrolling. A pull down counts only when the page was
+ * at its top from the first touch, so scrolling back up never opens anything by surprise.
+ */
+class Pull(private val needed: Float) {
+    private var up = 0f
+    private var down = 0f
+    private var scrolled = false
+    private var told = false
+
+    /** [consumed] moved the page, [left] did not. True once per touch, when it is pulled down far enough. */
+    fun move(consumed: Float, left: Float): Boolean {
+        if (consumed != 0f) scrolled = true
+        up = if (left < 0) up - left else 0f
+        down = if (left > 0 && !scrolled) down + left else 0f
+        if (told || down <= needed) return false
+        told = true
+        return true
+    }
+
+    /** The finger lifts. True when it had pulled up far enough. */
+    fun end(): Boolean {
+        val open = up > needed
+        up = 0f
+        down = 0f
+        scrolled = false
+        told = false
+        return open
+    }
 }

@@ -1,0 +1,21 @@
+// A photo or drawing of the user's own: it drifts slowly, and a finger sends a ring through it.
+uniform shader P;
+uniform float2 S;
+
+half4 picture(float2 xy) {
+    float2 q=(xy-.5*R)/Z;
+    float2 p=float2(q.x,-q.y)/R.x;
+    float a=M.z;
+    float light=0.;
+    if(a>0.&&a<2.5) {
+        float2 o=p-M.xy;
+        float r=length(o),b=r-a*.42;
+        float w=sin(b*58.)*exp(-abs(b)*13.)*exp(-a*1.6);
+        q+=float2(o.x,-o.y)/max(r,1e-3)*w*.022*R.x;
+        light=w*.16;
+    }
+    q+=float2(sin(T*.13),cos(T*.097))*.022*R.x;
+    float k=1.07*max(R.x/S.x,R.y/S.y);
+    float3 c=P.eval(q/k+.5*S).rgb+light;
+    return half4(half3(clamp(c*G,0.,1.)),1.);
+}

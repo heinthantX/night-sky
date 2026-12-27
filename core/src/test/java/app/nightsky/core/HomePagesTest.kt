@@ -41,6 +41,33 @@ class HomePagesTest {
         assertEquals(emptyList<Link>(), HomePages.shortcuts(emptyList(), listOf(page)))
     }
 
+    @Test fun appShortcutsSurviveSavingWithAnyName() {
+        val l = Link.shortcut("com.chat", "new/chat:1 é\n|x")
+        assertEquals(l, Link.decode(l.encode())); assertEquals(1, l.encode().lines().size)
+        assertEquals("com.chat", l.pkg); assertEquals("new/chat:1 é\n|x", l.shortcutId)
+        assertNull(Link.decode("SHORTCUT:com.chat")); assertNull(Link.decode("SHORTCUT:/x")); assertNull(Link(Link.Kind.PAGE, "a").pkg)
+        assertEquals(listOf(l), HomePages.alive(listOf(l), emptyList()))
+    }
+
+    @Test fun androidGetsTheFullPinListOfEveryTouchedApp() {
+        val a = Link.shortcut("x", "1"); val b = Link.shortcut("x", "2"); val c = Link.shortcut("y", "1")
+        assertEquals(mapOf("x" to listOf("1", "2")), Link.pins(listOf(a), listOf(a, b)))
+        assertEquals(mapOf("x" to listOf("2"), "y" to emptyList()), Link.pins(listOf(a, b, c), listOf(b)))
+        assertEquals(emptyMap<String, List<String>>(), Link.pins(listOf(Link(Link.Kind.APP, "x")), emptyList()))
+    }
+
+    @Test fun widgetsOfAPageSurviveSavingAndBadParts() {
+        val slots = listOf(PageSlot(7, 120), PageSlot(9, 300))
+        assertEquals(slots, PageSlot.decode(PageSlot.encode(slots) + ",x:1,7:200")); assertEquals(emptyList<PageSlot>(), PageSlot.decode(""))
+        assertEquals(listOf(PageSlot(3, PageSlot.MAX_HEIGHT)), PageSlot.decode("3:9999"))
+    }
+
+    @Test fun aFullDockTakesNoMore() {
+        val full = listOf("a", "b", "c", "d", "e")
+        assertEquals(full, HomePages.toggleDock(full, "f")); assertEquals(listOf("a", "c", "d", "e"), HomePages.toggleDock(full, "b"))
+        assertEquals(listOf("a", "b"), HomePages.toggleDock(listOf("a"), "b"))
+    }
+
     @Test fun movingAndDeadLinks() {
         assertEquals(listOf("b", "c", "a"), HomePages.move(listOf("a", "b", "c"), 0, 2)); assertEquals(page.apps, HomePages.move(page.apps, 0, 9))
         val app = Link(Link.Kind.APP, "x")

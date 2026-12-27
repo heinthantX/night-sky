@@ -1,5 +1,6 @@
 package app.nightsky.home
 
+import androidx.compose.runtime.CompositionLocalProvider
 import android.appwidget.AppWidgetHost
 import android.content.Intent
 import android.os.Bundle
@@ -26,9 +27,9 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
-        if (savedInstanceState == null) go(intent)
+        if (savedInstanceState == null) { go(intent); runCatching { HomeWidgets.tidy(this) } }
         val gate = NightSky.gate(this)
-        setContent { NightTheme { HomeScreen(gate, resumes, wanted, widgets) } }
+        setContent { NightTheme { CompositionLocalProvider(LocalHomePress provides wanted.first) { HomeScreen(gate, resumes, wanted, widgets) } } }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -104,12 +104,53 @@ class GateTest {
     }
 
     @Test fun turningBackShufflesOnlyWhenAsked() {
-        val before = gate.settings.scene
-        gate.turnBack(gate.begin("a"), null); assertNotEquals(before, gate.settings.scene)
+        val before = gate.settings.picture
+        gate.turnBack(gate.begin("a"), null); assertNotEquals(before, gate.settings.picture)
         gate.settings.shuffle = Shuffle.MANUAL
-        val s = gate.settings.scene
-        gate.turnBack(gate.begin("a"), null); assertEquals(s, gate.settings.scene)
+        val s = gate.settings.picture
+        gate.turnBack(gate.begin("a"), null); assertEquals(s, gate.settings.picture)
         assertEquals(2, gate.turnedBackToday()); assertEquals(listOf(Mood.SOSO, Mood.SOSO), gate.constellation())
+    }
+
+    @Test fun shuffleTakesOnlyTickedPictures() {
+        val s = gate.settings
+        val koi = Picture(Scene.KOI); val moon = Picture(Scene.MOON)
+        assertEquals(Scene.entries.map(::Picture).toSet(), s.shufflePictures)
+        s.picture = koi; s.shufflePictures = setOf(koi, moon)
+        s.shufflePicture(); assertEquals(moon, s.picture); s.shufflePicture(); assertEquals(koi, s.picture)
+        s.shufflePictures = setOf(koi); s.shufflePicture(); assertEquals(koi, s.picture)
+        s.shufflePictures = emptySet(); s.shufflePicture(); assertEquals(koi, s.picture)
+    }
+
+    @Test fun ownPicturesJoinAndLeave() {
+        val s = gate.settings
+        val a = Picture("own_1"); val b = Picture("own_2")
+        s.picture = a; assertEquals("an unknown picture is not shown", Picture(Scene.AURORA), s.picture)
+        s.addOwnPicture(a); assertEquals(a, s.picture); assertTrue("everything is ticked at first", a in s.shufflePictures)
+        s.shufflePictures = setOf(Picture(Scene.KOI)); s.addOwnPicture(b); s.addOwnPicture(b)
+        assertEquals(setOf(Picture(Scene.KOI), b), s.shufflePictures); assertEquals(listOf(a, b), s.ownPictures)
+        assertNull(s.lockPicture); s.lockPicture = b; assertEquals(b, s.lockPicture); assertEquals(a, s.picture)
+        s.removeOwnPicture(a); s.removeOwnPicture(b)
+        assertEquals(Picture(Scene.AURORA), s.picture); assertNull(s.lockPicture); assertEquals(setOf(Picture(Scene.KOI)), s.shufflePictures)
+    }
+
+    @Test fun aDayIsCountedByOutcome() {
+        gate.settings.shuffle = Shuffle.MANUAL
+        gate.turnBack(gate.begin("a"), null); gate.turnBack(gate.begin("b"), null); gate.skip(gate.begin("c"), Reason.NEED)
+        val w = gate.week(); val today = w.days.last()
+        assertEquals(3, w.on(today).size); assertEquals(3, w.on(today, w.events[0].part).size); assertEquals(3, w.on(null).size)
+        assertEquals(0, w.on(today.minusDays(1)).size)
+    }
+
+    @Test fun homeChoicesSurviveSaving() {
+        val s = gate.settings
+        assertNull(s.dockOrNull); s.dock = listOf("c", "a", "a", "b", "d", "e", "f"); assertEquals(listOf("c", "a", "b", "d", "e"), s.dock)
+        s.dock = emptyList(); assertEquals(emptyList<String>(), s.dockOrNull)
+        assertFalse(s.stillWallpaper); s.stillWallpaper = true; assertTrue(s.stillWallpaper)
+        s.clockFace = ClockFace.WORDS; assertEquals(ClockFace.WORDS, s.clockFace)
+        assertFalse(s.searchFirst); s.searchFirst = true; assertTrue(s.searchFirst)
+        // Saved by 1.2: pages without a dock still read.
+        kv.put("home_pages" to "home|Home|x,y"); assertEquals(listOf(HomePage("home", "Home", listOf("x", "y"))), s.homePages)
     }
 
     @Test fun deletingDataKeepsRules() {

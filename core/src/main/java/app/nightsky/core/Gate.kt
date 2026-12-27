@@ -46,7 +46,7 @@ class Gate(
 
     @Synchronized fun turnBack(p: Pause, mood: Mood?): Boolean {
         if (!finish(p, Outcome.BACK, mood = mood)) return false
-        if (settings.shuffle == Shuffle.TURN_BACK) settings.shuffleScene()
+        if (settings.shuffle == Shuffle.TURN_BACK) settings.shufflePicture()
         return true
     }
 
