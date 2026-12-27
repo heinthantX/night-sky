@@ -199,4 +199,12 @@ class RulesTest {
         assertEquals(12, Rules.constellation(List(12) { Mood.CALM }).size); assertEquals(1, Rules.constellation(List(13) { Mood.CALM }).size)
         assertEquals(0, Rules.constellation(emptyList()).size)
     }
+
+    @Test fun theDrawerKeepsTheUsersOrder() {
+        val kv = FakeKv().apply { put("drawer" to "a,b") }
+        val s = Settings(kv)
+        assertFalse(s.drawerOrdered); assertEquals(listOf("a", "b"), s.drawer)
+        s.drawer = listOf("b", "a", "b")
+        assertTrue(s.drawerOrdered); assertEquals(listOf("b", "a"), Settings(kv).drawer)
+    }
 }

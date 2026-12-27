@@ -35,18 +35,24 @@ val RailWidth = 30.dp
 /**
  * A to Z on the right edge of a list. Tap a letter or slide along them; [jump] gets the place of that
  * letter's first app. Faint letters have no app, and the finger skips to the closest one that has.
+ * [first] is the place of the row at the top of the list; its letter stays marked while the list is scrolled.
  * Screen readers use the search instead, so the letters stay silent.
  */
 @Composable
-fun BoxScope.LetterRail(labels: List<String>, jump: suspend (Int) -> Unit) {
+fun BoxScope.LetterRail(labels: List<String>, first: () -> Int, jump: suspend (Int) -> Unit) {
     val letters = remember(labels) { Letters.rail(labels) }
     if (letters.count { it.second != null } < 2) return
     val scope = rememberCoroutineScope()
     val touch = LocalHapticFeedback.current
     val go by rememberUpdatedState(jump)
     var held by remember(letters) { mutableIntStateOf(-1) }
+    // Near the end of a list a letter cannot come to the top, so a chosen one stays marked until the list moves again.
+    var chosen by remember(letters) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val topRow by rememberUpdatedState(first)
+    val here by remember(letters) { derivedStateOf { topRow().let { at -> chosen?.takeIf { it.second == at }?.first ?: Letters.at(letters, at) } } }
     BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(RailWidth).clearAndSetSemantics { }) {
-        val cell = minOf(22.dp, maxHeight / letters.size)
+        // Whole pixels: rounded up, the last letter would be cut off.
+        val cell = with(LocalDensity.current) { minOf(22.dp.roundToPx(), constraints.maxHeight / letters.size).toDp() }
         val text = with(LocalDensity.current) { minOf(13.dp, cell * 0.78f).toSp() }
         val top = (maxHeight - cell * letters.size) / 2
         Column(
@@ -59,7 +65,7 @@ fun BoxScope.LetterRail(labels: List<String>, jump: suspend (Int) -> Unit) {
                         held = at
                         touch.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         job?.cancel()
-                        job = letters[at].second?.let { scope.launch { go(it) } }
+                        job = letters[at].second?.let { scope.launch { go(it); withFrameNanos { }; chosen = at to topRow() } }
                     }
                     try {
                         val down = awaitFirstDown()
@@ -78,8 +84,10 @@ fun BoxScope.LetterRail(labels: List<String>, jump: suspend (Int) -> Unit) {
             }.offset(y = top),
         ) {
             letters.forEachIndexed { i, (letter, place) ->
+                val on = i == if (held >= 0) held else here
                 Box(Modifier.height(cell).width(RailWidth), Alignment.Center) {
-                    Text(letter, color = if (i == held) Red else if (place != null) Color.White else Color(0xFF6A6A6A), fontSize = text, lineHeight = text, maxLines = 1)
+                    if (on) Box(Modifier.requiredSize(minOf(24.dp, cell * 1.3f)).background(Red, CircleShape))
+                    Text(letter, color = if (on) Color.Black else if (place != null) Color.White else Color(0xFF6A6A6A), fontSize = text, lineHeight = text, maxLines = 1)
                 }
             }
         }

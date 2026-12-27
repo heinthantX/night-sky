@@ -7,6 +7,7 @@ import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Process
+import androidx.core.content.edit
 import androidx.core.graphics.createBitmap
 import app.nightsky.core.HomePages
 import app.nightsky.core.Link
@@ -56,18 +57,30 @@ object Shortcuts {
         if (info == null || !start(c, info)) link.pkg?.let { FullTheme.launch(c, it) }
     }
 
-    /** Saves the lock screen row and keeps its shortcuts pinned, so their apps cannot quietly drop them. */
     fun saveLinks(c: Context, s: Settings, links: List<Link>) {
-        val before = s.lockLinks
         s.lockLinks = links
-        if (allowed(c)) Link.pins(before, s.lockLinks).forEach { (pkg, ids) ->
-            runCatching { service(c).pinShortcuts(pkg, ids, Process.myUserHandle()) }
-        }
+        syncPins(c, s)
+    }
+
+    /**
+     * Tells Android which shortcuts are in use on the lock screen, in the bottom row and on the pages, so their apps
+     * cannot quietly drop them. Android keeps one list per app, so all places are always sent together.
+     */
+    @Synchronized
+    fun syncPins(c: Context, s: Settings) {
+        if (!allowed(c)) return
+        val prefs = c.getSharedPreferences("pins", Context.MODE_PRIVATE)
+        val before = prefs.getString("pinned", "").orEmpty().lines().mapNotNull(Link::decode)
+        val now = HomePages.shortcutsInUse(s.lockLinks, s.dock, s.homePages)
+        if (before.toSet() == now.toSet()) return
+        // Only what Android took is remembered; the rest is tried again after the next change.
+        val taken = runCatching { Link.pins(before, now).forEach { (pkg, ids) -> service(c).pinShortcuts(pkg, ids, Process.myUserHandle()) } }
+        if (taken.isSuccess) prefs.edit { putString("pinned", now.joinToString("\n") { it.encode() }) }
     }
 
     enum class Pinned { ON, OFF, FULL }
 
-    /** Puts a shortcut on the lock screen, or takes it off. */
+    /** Puts something on the lock screen, or takes it off. */
     fun toggle(c: Context, s: Settings, link: Link): Pinned {
         // One that no longer exists must not hold a place nobody can see.
         val links = s.lockLinks.filterNot { isGone(c, it) }

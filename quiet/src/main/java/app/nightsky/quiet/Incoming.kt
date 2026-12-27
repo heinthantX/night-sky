@@ -12,7 +12,7 @@ data class Incoming(
     val alreadySilent: Boolean,
 )
 
-enum class Action { LEAVE, REPOST_SILENT, KEEP_IN_APP, REMOVE }
+enum class Action { LEAVE, REPOST_SILENT, KEEP_FOR_DIGEST, KEEP_IN_APP, REMOVE }
 
 object Sorter {
     /** Losing one of these could make the user miss a call, an alarm or a running task. */
@@ -28,6 +28,7 @@ object Sorter {
         // The summary only repeats its children, which are handled one by one.
         n.summary || mode == NotifyMode.BLOCK -> Action.REMOVE
         mode == NotifyMode.SILENT -> Action.REPOST_SILENT
+        mode == NotifyMode.DIGEST -> Action.KEEP_FOR_DIGEST
         else -> Action.KEEP_IN_APP
     }
 }

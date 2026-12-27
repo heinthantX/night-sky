@@ -8,13 +8,17 @@ A calm digital-detox theme for Android, made for the Nothing Phone. Apps that ea
 
 ![Six of the moving pictures](docs/demo/pictures.webp)
 
-- **Sleeping apps:** search, filter and change many at once. New apps start asleep.
+![The ten widgets](docs/demo/widgets.webp)
+
+- **Sleeping apps:** search, filter and change many at once. New apps start asleep, or awake if you prefer.
 - **The pause:** water rises and falls over your picture as you breathe in and out, a growing wait, one mood tap, and a hard-to-use skip (hold, reason, random code, fingerprint) with your own daily limit or none.
-- **Look:** sixteen moving pictures (ten in colour, six in dots) that react to touch, or your own photo or SVG. Choose one for the home screen and one for the lock screen, let them shuffle, or switch to a still picture. Five widgets, and app characters that close their eyes. Nothing style, phone icons and installed icon packs also work.
-- **Full theme (optional):** a home screen with only a few apps on named pages, up to five more always at the bottom, five clock faces and room for widgets from any app. Pull down for notifications, swipe up for all apps with an A to Z rail and search. Hold an app for its shortcuts. Drag to sort.
+- **Look:** sixteen moving pictures (ten in colour, six in dots) that react to touch, or your own photo or SVG. Choose one for the home screen and one for the lock screen, let them shuffle, or switch to a still picture. Ten widgets drawn in dots, one of them a drawer whose apps open at a tap, and app characters that close their eyes. Nothing style, phone icons and installed icon packs also work.
+- **Full theme (optional):** a home screen with only a few apps on named pages, up to five more always at the bottom, five clock faces and room for widgets from any app. Pull down for notifications, swipe up for all apps with an A to Z rail and search. Hold an app for its shortcuts and pin them to the bottom or a page. Move and resize widgets on the page itself. Optional: tap twice to turn the screen off.
 - **Lock screen shortcuts:** up to four apps, app shortcuts or home pages, starting with your first pages.
-- **Notifications:** always, normal, silent, only in Night Sky, or blocked, per app and by schedule.
-- **Your week:** a line for each day, a table that shows what happened at any time you tap, why you slipped, and one suggestion.
+- **Notifications:** always, normal, silent, only in Night Sky, blocked, or collected and shown together at the times you choose, per app and by schedule.
+- **Your week:** one number for the day and how it compares, then a table of apps and times of day. Tap an app to see when it was open and what you did at each pause.
+
+![Your week: a day and the whole week, with made-up data](docs/demo/week.webp)
 
 It has no internet permission and uses no accessibility service. Everything stays on the phone.
 

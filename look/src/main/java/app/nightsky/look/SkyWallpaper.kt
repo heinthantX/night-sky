@@ -20,10 +20,7 @@ import app.nightsky.core.Gate
 import app.nightsky.core.Mood
 import app.nightsky.core.NightSky
 import app.nightsky.core.Picture
-import app.nightsky.core.Rules
 import app.nightsky.core.Scene
-import app.nightsky.core.Shuffle
-import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,9 +38,6 @@ private const val FADE_MS = 500f
 /** Time wraps hourly so it keeps its precision as a Float. */
 private const val TIME_WRAP_MS = 3_600_000L
 
-/** The first day seen is only remembered; a later, different day is a new day. */
-internal fun isNewDay(last: String?, today: String) = last != null && last != today
-
 class SkyWallpaper : WallpaperService() {
     private val engines = mutableSetOf<SkyEngine>()
     private val gate: Gate by lazy { NightSky.gate(this) }
@@ -51,8 +45,7 @@ class SkyWallpaper : WallpaperService() {
     private val unlocked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (engines.all { it.isPreview }) return
-            if (gate.settings.shuffle == Shuffle.UNLOCK) gate.settings.shufflePicture()
-            checkDay()
+            Shuffler.unlocked(context)
             // The lock screen is gone; its picture gives way to the one of the home screen.
             engines.forEach { it.refresh() }
         }
@@ -66,15 +59,6 @@ class SkyWallpaper : WallpaperService() {
     override fun onDestroy() {
         unregisterReceiver(unlocked)
         super.onDestroy()
-    }
-
-    private fun checkDay() {
-        val prefs = getSharedPreferences("look", Context.MODE_PRIVATE)
-        val today = Rules.dayOf(LocalDateTime.now()).toString()
-        val last = prefs.getString("day", null)
-        if (last == today) return
-        prefs.edit().putString("day", today).apply()
-        if (isNewDay(last, today) && gate.settings.shuffle == Shuffle.DAY) gate.settings.shufflePicture()
     }
 
     override fun onCreateEngine(): Engine = SkyEngine()
@@ -153,7 +137,7 @@ class SkyWallpaper : WallpaperService() {
             read()
             changedAt = 0
             calm = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-            if (!isPreview) checkDay()
+            if (!isPreview) Shuffler.day(applicationContext)
             follow = scope.launch {
                 gate.settings.rev.collectLatest {
                     read()
@@ -193,7 +177,7 @@ class SkyWallpaper : WallpaperService() {
             val now = SystemClock.elapsedRealtime()
             if (!isPreview && now - lastDayCheck >= DAY_CHECK_MS) {
                 lastDayCheck = now
-                checkDay()
+                Shuffler.day(applicationContext)
             }
             // The screen can lock or unlock while the wallpaper stays in view.
             if (now - lastLockCheck >= 1000) {

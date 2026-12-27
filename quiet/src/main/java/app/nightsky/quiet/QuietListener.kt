@@ -30,7 +30,7 @@ class QuietListener : NotificationListenerService() {
     }
     private var quietSince = 0L
     private val tick = object : Runnable {
-        override fun run() { announceWaiting(); main.postDelayed(this, 60_000) }
+        override fun run() { announceWaiting(); DigestRun.check(this@QuietListener); main.postDelayed(this, 60_000) }
     }
 
     override fun onListenerConnected() {
@@ -48,12 +48,16 @@ class QuietListener : NotificationListenerService() {
         val s = gate.settings
         if (!s.manageNotifications || seen.put(sbn.key, sbn.postTime) == sbn.postTime) return
         val asleep = gate.isAsleep(sbn.packageName)
-        val mode = Quiet.decide(s.notifyMode(sbn.packageName, asleep), asleep, s.quietTimes, LocalDateTime.now())
+        val mode = s.usable(Quiet.decide(s.notifyMode(sbn.packageName, asleep), asleep, s.quietTimes, LocalDateTime.now()))
         val n = sbn.notification
         when (Sorter.act(facts(sbn, ranking), mode, protectedApps())) {
             Action.LEAVE -> Unit
             Action.REMOVE -> cancelNotification(sbn.key)
             Action.KEEP_IN_APP -> { keep(sbn); cancelNotification(sbn.key) }
+            Action.KEEP_FOR_DIGEST -> {
+                // Without this permission no digest could show it again, so it stays where it is.
+                if (getSystemService(NotificationManager::class.java).areNotificationsEnabled()) { keep(sbn, waiting = true); cancelNotification(sbn.key) }
+            }
             Action.REPOST_SILENT -> {
                 // The copy goes out first: if it fails, the original stays instead of being lost.
                 val shown = runCatching { showCopy(sbn, n) }.getOrDefault(false)
@@ -81,10 +85,10 @@ class QuietListener : NotificationListenerService() {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
 
-    private fun keep(sbn: StatusBarNotification) {
+    private fun keep(sbn: StatusBarNotification, waiting: Boolean = false) {
         val n = sbn.notification
         val body = text(n, Notification.EXTRA_BIG_TEXT).ifEmpty { text(n, Notification.EXTRA_TEXT) }
-        HeldStore.get(this).add(Held(sbn.key, sbn.packageName, text(n, Notification.EXTRA_TITLE), body, sbn.postTime), n.contentIntent)
+        HeldStore.get(this).add(Held(sbn.key, sbn.packageName, text(n, Notification.EXTRA_TITLE), body, sbn.postTime), n.contentIntent, waiting)
     }
 
     /** A soundless copy with the same text, tap target and actions, so replying still works. */

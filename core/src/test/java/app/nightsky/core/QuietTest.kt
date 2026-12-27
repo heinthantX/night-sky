@@ -39,7 +39,7 @@ class QuietTest {
     @Test fun defaults() {
         val s = Settings(FakeKv())
         assertFalse(s.manageNotifications)
-        assertEquals(ALWAYS, s.notifyMode("com.whatsapp", false)); assertEquals(SILENT, s.notifyMode("com.instagram.android", true))
+        assertEquals(ALWAYS, s.notifyMode("com.whatsapp", false)); assertEquals(DIGEST, s.notifyMode("com.instagram.android", true))
         s.setNotify("com.whatsapp", IN_APP); assertEquals(IN_APP, s.notifyMode("com.whatsapp", false))
         s.setNotify("com.whatsapp", null); assertEquals(ALWAYS, s.notifyMode("com.whatsapp", false))
     }

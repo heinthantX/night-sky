@@ -2,7 +2,6 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/look_widget_breathe_about"
     android:initialLayout="@layout/look_widget"
-    android:previewLayout="@layout/look_preview_breathe"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="50dp"

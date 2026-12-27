@@ -72,6 +72,8 @@ class Gate(
     }
 
     fun turnedBackToday(): Int = week().backOn(Rules.dayOf(clock.now()))
+    /** Every app that was ever paused here, also those that are no longer on the phone. */
+    fun everPaused(): Set<String> = log.since(java.time.LocalDate.ofEpochDay(0)).map { it.pkg }.toSet()
     fun constellation(): List<Mood> = Rules.constellation(log.moods())
     fun suggestion(): Suggestion? = Rules.suggest(week().events, settings::extra)
 

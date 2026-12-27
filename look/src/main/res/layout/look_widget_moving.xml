@@ -3,11 +3,14 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/look_widget_background">
-    <ImageView
+    android:background="@drawable/look_widget_background"
+    android:clipToOutline="true">
+    <ViewFlipper
+        android:id="@+id/look_flipper"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:contentDescription="@string/look_widget_drawer_about"
-        android:scaleType="fitCenter"
-        android:src="@drawable/look_preview_art_drawer" />
+        android:autoStart="true"
+        android:flipInterval="1000"
+        android:inAnimation="@anim/look_in"
+        android:outAnimation="@anim/look_out" />
 </FrameLayout>

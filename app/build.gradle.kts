@@ -9,8 +9,8 @@ android {
         applicationId = "app.nightsky"
         minSdk = 33
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 6
+        versionName = "1.4"
     }
     buildFeatures { compose = true }
     buildTypes { release { isMinifyEnabled = true; isShrinkResources = false; signingConfig = signingConfigs.getByName("debug") } }

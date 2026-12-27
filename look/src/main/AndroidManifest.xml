@@ -56,6 +56,36 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_drawer" />
         </receiver>
+        <receiver android:name="app.nightsky.look.ClockWidget" android:exported="false" android:label="@string/look_widget_clock">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_clock" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.DateWidget" android:exported="false" android:label="@string/look_widget_date">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_date" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.BatteryWidget" android:exported="false" android:label="@string/look_widget_battery">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_battery" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.PhotoWidget" android:exported="false" android:label="@string/look_widget_photo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_photo" />
+        </receiver>
+        <receiver android:name="app.nightsky.look.CountdownWidget" android:exported="false" android:label="@string/look_widget_countdown">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/look_widget_countdown" />
+        </receiver>
 
         <receiver android:name="app.nightsky.look.RefreshReceiver" android:exported="false">
             <intent-filter>

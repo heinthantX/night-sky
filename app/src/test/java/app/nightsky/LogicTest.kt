@@ -1,6 +1,5 @@
 package app.nightsky
 
-import app.nightsky.core.Part
 import app.nightsky.core.Rules
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -9,14 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LogicTest {
-    @Test fun aPointOnTheWeekTableIsADayAndAPart() {
-        fun at(x: Float, y: Float) = WeekGrid.at(x, y, 170f, 100f, 20f, 10f, 7)
-        assertEquals(null, at(50f, 30f)); assertEquals(0 to null, at(100f, 5f))
-        assertEquals(0 to Part.MORNING, at(101f, 21f)); assertEquals(6 to Part.NIGHT, at(169f, 69f))
-        assertEquals("past the edge stays inside", 6 to Part.NIGHT, at(400f, 900f)); assertEquals(3 to null, at(135f, -50f))
-        assertEquals(null, WeekGrid.at(10f, 10f, 0f, 0f, 20f, 10f, 7))
-    }
-
     @Test fun neverPauseCoversFixedAndIconless() {
         val n = NeverPause(setOf("home"), setOf("home", "tube"))
         assertTrue("home" in n)
@@ -138,12 +129,14 @@ class LogicTest {
 
     @Test fun appLists() {
         val apps = listOf(AppItem("z", "Zed", installedAt = 500), AppItem("c", "Calculator"), AppItem("v", "Play Store"))
-        assertEquals(setOf("c", "v"), AppLists.drawerDefault(apps))
+        assertEquals(listOf("c", "v"), AppLists.drawerDefault(apps))
+        assertEquals(listOf("v", "z"), AppLists.inOrder(apps, listOf("v", "gone", "z")).map { it.pkg })
+        assertEquals(listOf("z", "v", "gone"), AppLists.byName(apps, listOf("gone", "v", "z")))
         assertEquals(listOf("c"), AppLists.search(apps, " calc").map { it.pkg })
         assertEquals(listOf("z", "c", "v"), AppLists.asleepFirst(apps) { it == "z" }.map { it.pkg })
-        assertTrue(AppLists.isNew(apps[0], 100, 600))
-        assertFalse(AppLists.isNew(apps[0], 0, 600))
-        assertFalse(AppLists.isNew(apps[1], 100, 600))
+        val seen = mapOf("z" to 500L, "c" to 0L)
+        assertTrue(AppLists.isNew(apps[0], seen, 100, 600)); assertFalse(AppLists.isNew(apps[0], seen, 0, 600)); assertFalse(AppLists.isNew(apps[1], seen, 100, 600))
+        assertFalse(AppLists.isNew(apps[0], mapOf("z" to 200L), 100, 600))
     }
 
     @Test fun lettersComeOnlyFromTheAppsThatAreThere() {
@@ -161,6 +154,13 @@ class LogicTest {
         // D is as close to B as to F; C is closer to B; Z leads to the letter after it.
         assertEquals(listOf("B", "B", "F", "F", "Я"), listOf("B", "C", "D", "G", "Z").map(::at))
         assertEquals('A', Letters.rail(listOf("Bee"))[0].first[0]); assertEquals(-1, Letters.nearest(Letters.rail(emptyList()), 3))
+    }
+
+    /** What the user scrolls to is what is marked, also between two letters. */
+    @Test fun theLetterOfTheTopRowIsMarked() {
+        val rail = Letters.rail(listOf("Bee", "book", "Fox", "Яндекс"))
+        assertEquals(listOf("B", "B", "B", "F", "Я", "Я"), listOf(-3, 0, 1, 2, 3, 9).map { rail[Letters.at(rail, it)].first })
+        assertEquals(-1, Letters.at(Letters.rail(emptyList()), 0))
     }
 
     @Test fun aPullDownCountsOnceAndOnlyFromTheTop() {

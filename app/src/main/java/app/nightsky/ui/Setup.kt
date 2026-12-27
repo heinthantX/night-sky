@@ -139,7 +139,7 @@ private fun Review(gate: Gate, resumes: Int) {
             }
         }
     }
-    LetterRail(shown.map { it.label }) { list.scrollToItem(1 + it) }
+    LetterRail(shown.map { it.label }, { list.firstVisibleItemIndex - 1 }) { list.scrollToItem(1 + it) }
     }
 }
 

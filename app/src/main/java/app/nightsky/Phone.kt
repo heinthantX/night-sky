@@ -85,12 +85,8 @@ object Phone {
 
     private fun millis(t: LocalDateTime) = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    /** Time in each app since 04:00, when the day starts. */
-    fun usedToday(c: Context): Map<String, Long> {
-        val now = System.currentTimeMillis()
-        val start = millis(LocalDateTime.now().minusHours(4).toLocalDate().atTime(4, 0))
-        return Watching.foregroundMs(events(c, start, now), now)
-    }
+    fun hasEvents(c: Context, from: Long, to: Long): Boolean =
+        c.getSystemService(UsageStatsManager::class.java)?.queryEvents(from, to)?.hasNextEvent() == true
 
     /** Average time per day in each app over the 7 days before today. */
     fun usedPerDayBefore(c: Context): Map<String, Long> {

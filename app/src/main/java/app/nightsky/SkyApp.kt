@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import app.nightsky.core.NightSky
+import app.nightsky.home.ScreenOff
+import app.nightsky.quiet.DigestRun
 
 class SkyApp : Application() {
     @Volatile private var cached: NeverPause? = null
@@ -23,6 +25,9 @@ class SkyApp : Application() {
         NightSky.neverPause = ::neverPause
         NightSky.ensureWatching = { Watch.ensure(it) }
         RecapReceiver.schedule(this)
+        NewAppWatch.look(this)
+        ScreenOff.restore(this)
+        DigestRun.check(this)
         val changes = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -30,7 +35,10 @@ class SkyApp : Application() {
             addDataScheme("package")
         }
         registerReceiver(object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) { cached = null }
+            override fun onReceive(context: Context, intent: Intent) {
+                cached = null
+                if (intent.action == Intent.ACTION_PACKAGE_ADDED) NewAppWatch.look(context)
+            }
         }, changes)
     }
 }

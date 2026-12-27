@@ -6,6 +6,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,13 +18,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -96,14 +103,6 @@ private fun shuffleName(s: Shuffle) = when (s) {
     Shuffle.TURN_BACK -> R.string.shuffle_back
 }
 
-private fun widgetName(w: SkyWidget) = when (w) {
-    SkyWidget.COUNT -> R.string.widget_count
-    SkyWidget.WEEK -> R.string.widget_week
-    SkyWidget.SKY -> R.string.widget_sky
-    SkyWidget.BREATHE -> R.string.widget_breathe
-    SkyWidget.DRAWER -> R.string.widget_drawer
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LookPage(gate: Gate, tick: Long, iconsPage: () -> Unit) {
@@ -139,6 +138,10 @@ fun LookPage(gate: Gate, tick: Long, iconsPage: () -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Shuffle.entries.forEach { Chip(stringResource(shuffleName(it)), it == shuffle) { gate.settings.shuffle = it } }
         }
+        if (!on && shuffle != Shuffle.MANUAL) Card {
+            Text(stringResource(R.string.other_wallpaper), style = MaterialTheme.typography.titleMedium)
+            Note(stringResource(R.string.other_wallpaper_note))
+        }
         Heading(stringResource(R.string.wallpaper_title))
         if (on) Note(stringResource(R.string.wallpaper_on))
         MainButton(stringResource(R.string.set_wallpaper)) {
@@ -147,9 +150,10 @@ fun LookPage(gate: Gate, tick: Long, iconsPage: () -> Unit) {
         }
         Heading(stringResource(R.string.widgets_title))
         SkyWidget.entries.forEach { widget ->
-            val name = stringResource(widgetName(widget))
+            val name = stringResource(Look.label(widget))
             val add = stringResource(R.string.add_named, name)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                WidgetPicture(widget)
                 Text(name, Modifier.weight(1f))
                 LineButton(stringResource(R.string.add), Modifier.semantics { contentDescription = add }) {
                     if (!Look.pin(context, widget)) Toast.makeText(context, R.string.pin_failed, Toast.LENGTH_LONG).show()
@@ -157,6 +161,13 @@ fun LookPage(gate: Gate, tick: Long, iconsPage: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun WidgetPicture(kind: SkyWidget) {
+    val context = LocalContext.current
+    val image by produceState<Bitmap?>(null, kind) { value = withContext(Dispatchers.Default) { Look.preview(context, kind, 240) } }
+    Box(Modifier.size(84.dp).background(Tile, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))) { image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) } }
 }
 
 /** The pictures to choose from, for the home screen or for the lock screen. */

@@ -1,10 +1,12 @@
 package app.nightsky.home
 
+import android.annotation.SuppressLint
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
@@ -23,6 +25,26 @@ object FullTheme {
     private fun alias(c: Context) = ComponentName(c.packageName, "app.nightsky.home.DefaultHome")
 
     fun isOn(c: Context) = c.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+
+    /**
+     * The other launcher that draws the swipe up on this phone. It can go on opening its own home screen after the
+     * switch, until it is started again; no app may stop another one, so the user is shown where. Null: nothing to say.
+     */
+    fun swiper(c: Context): AppItem? {
+        if (!isOn(c)) return null
+        val res = Resources.getSystem()
+        @SuppressLint("DiscouragedApi") // A system value without a public name.
+        val id = res.getIdentifier("config_recentsComponentName", "string", "android")
+        val recents = if (id == 0) null else runCatching { res.getString(id) }.getOrNull()
+        val homes = c.packageManager.queryIntentActivities(Phone.homeIntent(), PackageManager.ResolveInfoFlags.of(0)).map { it.activityInfo.packageName }
+        val pkg = swiperOf(recents, Settings.Secure.getInt(c.contentResolver, "navigation_mode", 0), homes, c.packageName) ?: return null
+        val label = runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrNull() ?: return null
+        return AppItem(pkg, label)
+    }
+
+    /** [mode] 2 is swiping; with buttons Android itself opens the home screen. */
+    internal fun swiperOf(recents: String?, mode: Int, homes: List<String>, own: String): String? =
+        recents?.substringBefore('/')?.takeIf { mode == 2 && it != own && it in homes }
 
     fun offer(c: Context, on: Boolean) = c.packageManager.setComponentEnabledSetting(
         alias(c),
@@ -47,13 +69,13 @@ object FullTheme {
         gate.settings.homePages = HomePages.defaults(
             Triple(c.getString(R.string.page_home), c.getString(R.string.page_messages), c.getString(R.string.page_tools)),
             listOf(phone, sms, camera, c.packageName),
-            apps.map { it.pkg }, AppLists.drawerDefault(apps),
+            apps.map { it.pkg }, AppLists.drawerDefault(apps).toSet(),
         )
     }
 
-    /** The pinned apps that are still on the phone; a removed one must not hold a place nobody can free. */
-    fun dock(c: Context, gate: Gate): List<String> =
-        gate.settings.dock.filter { runCatching { c.packageManager.getApplicationInfo(it, 0) }.isSuccess }
+    /** Those whose app is still on the phone; a removed one must not hold a place nobody can free. */
+    fun here(c: Context, entries: List<String>): List<String> =
+        entries.filter { e -> Link.ofEntry(e).pkg?.let { runCatching { c.packageManager.getApplicationInfo(it, 0) }.isSuccess } == true }
 
     fun launch(c: Context, pkg: String) {
         val intent = c.packageManager.getLaunchIntentForPackage(pkg) ?: return
@@ -64,8 +86,8 @@ object FullTheme {
         runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    fun pageIntent(c: Context, id: String): Intent =
-        Intent(c, HomeActivity::class.java).putExtra("page", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun pageIntent(c: Context, id: String, edit: Boolean = false): Intent =
+        Intent(c, HomeActivity::class.java).putExtra("page", id).putExtra("edit", edit).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun open(c: Context, link: Link) = when (link.kind) {
         Link.Kind.APP -> launch(c, link.value)

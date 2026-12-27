@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
         val (t, i) = when (intent.action) {
             "app.nightsky.WEEK" -> Tab.TODAY to false
             "app.nightsky.ICONS" -> Tab.LOOK to true
+            "app.nightsky.LOOK" -> Tab.LOOK to false
             "app.nightsky.NOTIFICATIONS" -> Tab.ALERTS to false
             else -> return
         }

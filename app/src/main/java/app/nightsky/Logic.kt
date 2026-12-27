@@ -1,6 +1,6 @@
 package app.nightsky
 
-import app.nightsky.core.Part
+import app.nightsky.core.NewApps
 import app.nightsky.core.Rules
 import java.text.Normalizer
 import java.time.DayOfWeek
@@ -49,10 +49,14 @@ object Watching {
     }
 
     /** Foreground time per package from resume and pause events. */
-    fun foregroundMs(events: List<UsageEv>, now: Long): Map<String, Long> {
+    fun foregroundMs(events: List<UsageEv>, now: Long): Map<String, Long> =
+        sessions(events, now).groupBy { it.pkg }.mapValues { (_, all) -> all.sumOf { it.to - it.from } }
+
+    /** Each stretch an app was open, from resume and pause events. */
+    fun sessions(events: List<UsageEv>, now: Long): List<Session> {
         val open = mutableMapOf<String, Long>()
-        val total = mutableMapOf<String, Long>()
-        fun close(pkg: String, at: Long) { open.remove(pkg)?.let { total[pkg] = (total[pkg] ?: 0) + at - it } }
+        val done = mutableListOf<Session>()
+        fun close(pkg: String, at: Long) { open.remove(pkg)?.let { done += Session(pkg, it, at) } }
         for (e in events) when (e.type) {
             Ev.RESUMED -> open.getOrPut(e.pkg) { e.at }
             Ev.PAUSED -> close(e.pkg, e.at)
@@ -60,7 +64,7 @@ object Watching {
             else -> Unit
         }
         open.keys.toList().forEach { close(it, now) }
-        return total
+        return done
     }
 
     fun encodeTimes(times: Map<String, Long>) = times.entries.joinToString(";") { "${it.key}=${it.value}" }
@@ -85,16 +89,6 @@ object Breath {
 
     /** The same curve from 0, lungs empty, to 1, lungs full. */
     fun full(seconds: Float) = curve(seconds) / PEAK
-}
-
-/** The table of the week: seven days across, the parts of a day down. */
-object WeekGrid {
-    /** The day and part under a point; the head row gives the day alone, the names at the left nothing. Too high or low stays at the edge. */
-    fun at(x: Float, y: Float, width: Float, label: Float, head: Float, cell: Float, days: Int): Pair<Int, Part?>? {
-        if (x < label || width <= label) return null
-        val day = ((x - label) / (width - label) * days).toInt().coerceIn(0, days - 1)
-        return day to if (y < head) null else Part.entries[((y - head) / cell).toInt().coerceIn(0, Part.entries.size - 1)]
-    }
 }
 
 object Skipping {
@@ -177,14 +171,19 @@ object Batch {
 }
 
 object AppLists {
-    private const val NEW_FOR_MS = 7 * 24 * 3_600_000L
     private val drawerNames = setOf(
         "settings", "files", "my files", "calculator", "clock", "calendar", "camera", "gallery", "recorder",
         "contacts", "weather", "play store",
     )
 
-    fun drawerDefault(apps: List<AppItem>): Set<String> =
-        apps.filter { it.label.trim().lowercase() in drawerNames }.map { it.pkg }.toSet()
+    fun drawerDefault(apps: List<AppItem>): List<String> =
+        apps.filter { it.label.trim().lowercase() in drawerNames }.map { it.pkg }
+
+    /** The apps of [order] that are on the phone, in that order. */
+    fun inOrder(apps: List<AppItem>, order: List<String>): List<AppItem> { val by = apps.associateBy { it.pkg }; return order.mapNotNull(by::get) }
+
+    /** [order] sorted the way [apps] are; an app that is away for the moment keeps its place at the end. */
+    fun byName(apps: List<AppItem>, order: List<String>): List<String> { val here = apps.map { it.pkg }.filter { it in order }; return here + (order - here.toSet()) }
 
     fun search(apps: List<AppItem>, query: String) =
         apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
@@ -205,8 +204,7 @@ object AppLists {
     fun asleepFirst(apps: List<AppItem>, isAsleep: (String) -> Boolean) =
         apps.sortedWith(compareBy({ !isAsleep(it.pkg) }, { it.label.lowercase() }))
 
-    fun isNew(app: AppItem, startedAt: Long, now: Long) =
-        startedAt > 0 && app.installedAt > startedAt && now - app.installedAt < NEW_FOR_MS
+    fun isNew(app: AppItem, seen: Map<String, Long>, startedAt: Long, now: Long) = NewApps.isNew(seen[app.pkg], app.installedAt, startedAt, now)
 }
 
 /** The letters beside an app list. A to Z always stand there in order; a letter without an app is skipped by the finger. */
@@ -227,6 +225,10 @@ object Letters {
         return listOfNotNull(there["#"]?.let { "#" to it }) + latin.map { it to there[it] } +
             (there - latin.toSet() - "#").toList()
     }
+
+    /** The letter the row at [place] belongs to, as its position in the rail. */
+    fun at(rail: List<Pair<String, Int?>>, place: Int): Int =
+        rail.indices.filter { i -> rail[i].second?.let { it <= place } == true }.maxByOrNull { rail[it].second!! } ?: nearest(rail, 0)
 
     /** The closest letter that has an app, seen from [at]; the later one when two are equally close. -1 when there is none. */
     fun nearest(rail: List<Pair<String, Int?>>, at: Int): Int =

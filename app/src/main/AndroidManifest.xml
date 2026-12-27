@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Two taps on the home screen turn the screen off; for that the screen time is short for a moment. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- Pulling down on the home screen opens the notification panel. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
@@ -50,6 +52,7 @@
                 <action android:name="app.nightsky.WEEK" />
                 <action android:name="app.nightsky.ICONS" />
                 <action android:name="app.nightsky.NOTIFICATIONS" />
+                <action android:name="app.nightsky.LOOK" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -96,6 +99,13 @@
         </activity-alias>
 
         <activity
+            android:name=".home.DarkActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <activity
             android:name=".home.HomeSetupActivity"
             android:exported="false"
             android:label="@string/home_label"
@@ -111,6 +121,22 @@
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Android opens it when a photo or countdown widget is added, and the widget itself when it is tapped. -->
+        <activity
+            android:name=".home.WidgetSetupActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/widget_setup"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="app.nightsky.WIDGET_SETUP" />
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

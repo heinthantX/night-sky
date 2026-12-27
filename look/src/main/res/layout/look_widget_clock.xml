@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/look_widget_background">
-    <ImageView
+    <AnalogClock
+        android:id="@+id/look_clock"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:contentDescription="@string/look_widget_count_about"
-        android:scaleType="fitCenter"
-        android:src="@drawable/look_preview_art_count" />
+        android:dial="@drawable/look_clock_dial"
+        android:hand_hour="@drawable/look_clock_hour"
+        android:hand_minute="@drawable/look_clock_minute"
+        android:hand_second="@drawable/look_clock_second"
+        tools:ignore="Deprecated" />
 </FrameLayout>

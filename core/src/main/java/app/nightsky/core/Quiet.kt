@@ -12,6 +12,8 @@ enum class NotifyMode {
     RING,
     /** Shown in the notification shade without sound. */
     SILENT,
+    /** Collected, and shown together at the times of the digest. */
+    DIGEST,
     /** Kept only in Night Sky's own list. */
     IN_APP,
     /** Removed and not kept. */
@@ -58,4 +60,40 @@ object Quiet {
                 LocalTime.parse(f[3]), LocalTime.parse(f[4]), NotifyMode.valueOf(f[5]), NotifyMode.valueOf(f[6]), f[7].toBoolean())
         }.getOrNull()
     }
+}
+
+/** One time of day at which the collected notifications are shown. */
+data class DigestTime(val time: LocalTime, val days: Set<DayOfWeek> = DayOfWeek.entries.toSet())
+
+object Digest {
+    const val MAX_TIMES = 12
+    val START = listOf(DigestTime(LocalTime.of(12, 30)), DigestTime(LocalTime.of(18, 0)))
+
+    fun next(times: List<DigestTime>, now: LocalDateTime): LocalDateTime? = times.flatMap { t ->
+        (0L..7L).map { now.toLocalDate().plusDays(it) }.filter { it.dayOfWeek in t.days }.map { it.atTime(t.time) }
+    }.filter { it > now }.minOrNull()
+
+    /** The latest time that has passed, today's or an earlier day's. */
+    fun previous(times: List<DigestTime>, now: LocalDateTime): LocalDateTime? = times.flatMap { t ->
+        (0L..7L).map { now.toLocalDate().minusDays(it) }.filter { it.dayOfWeek in t.days }.map { it.atTime(t.time) }
+    }.filter { it <= now }.maxOrNull()
+
+    /** Whether a time has passed since the last digest. A clock that was set back starts over from now. */
+    fun isDue(times: List<DigestTime>, last: LocalDateTime, now: LocalDateTime) = last <= now && previous(times, now)?.let { it > last } == true
+
+    enum class Fate { SHOW, WAIT }
+
+    /**
+     * What becomes of a collected notification now. [mode] is what its app has at this moment: something softer than the
+     * digest shows it at once, the digest shows it when [due], and a stricter quiet time holds it until that ends.
+     */
+    fun fate(mode: NotifyMode, due: Boolean): Fate = if (mode < NotifyMode.DIGEST || mode == NotifyMode.DIGEST && due) Fate.SHOW else Fate.WAIT
+
+    fun encode(times: List<DigestTime>) = times.joinToString(";") { t -> "${t.time}|" + t.days.sorted().joinToString(",") { it.value.toString() } }
+    fun decode(text: String): List<DigestTime> = text.split(';').mapNotNull { part ->
+        runCatching {
+            val (time, days) = part.split('|')
+            DigestTime(LocalTime.parse(time), days.split(',').map { DayOfWeek.of(it.toInt()) }.toSet())
+        }.getOrNull()
+    }.distinctBy { it.time }.sortedBy { it.time }
 }

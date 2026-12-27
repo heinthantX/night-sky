@@ -47,7 +47,7 @@ fun NightTheme(content: @Composable () -> Unit) {
     val title = remember { FontFamily(Look.fontTitle(context)) }
     val text = remember { FontFamily(Look.fontText(context)) }
     val colors = darkColorScheme(
-        primary = Red, onPrimary = Color.Black, secondary = Color.White, onSecondary = Color(0xFF111111),
+        primary = Red, onPrimary = Color.Black, primaryContainer = Color(0xFF5A1A15), onPrimaryContainer = Color.White, secondary = Color.White, onSecondary = Color(0xFF111111),
         secondaryContainer = Color(0xFF2A2A2A), onSecondaryContainer = Color.White,
         background = Color.Black, onBackground = Color.White, surface = Color.Black, onSurface = Color.White,
         surfaceVariant = Tile, onSurfaceVariant = Soft, surfaceContainer = Tile, surfaceContainerHigh = Tile,

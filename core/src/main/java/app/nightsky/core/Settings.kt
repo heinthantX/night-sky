@@ -66,8 +66,11 @@ class Settings(private val kv: Kv) {
     var allowed: Set<String> get() = allowedOrNull.orEmpty(); set(v) = set("allowed", v.sorted().joinToString(","))
 
     /** Apps shown in the drawer of secondary apps; null until first set up. Being here does not wake an app. */
-    val drawerOrNull: Set<String>? get() = kv.get("drawer")?.split(',')?.filter { it.isNotEmpty() }?.toSet()
-    var drawer: Set<String> get() = drawerOrNull.orEmpty(); set(v) = set("drawer", v.sorted().joinToString(","))
+    val drawerOrNull: List<String>? get() = kv.get("drawer")?.split(',')?.filter { it.isNotEmpty() }
+    /** In the user's own order. */
+    var drawer: List<String> get() = drawerOrNull.orEmpty(); set(v) { kv.put("drawer_ordered" to "true", "drawer" to v.distinct().joinToString(",")); bump() }
+    /** False for a list saved before 1.4, which was sorted by package name. */
+    val drawerOrdered: Boolean get() = kv.get("drawer_ordered") == "true"
 
     /** Pages of the full theme's home screen; null until first set up. */
     val homePagesOrNull: List<HomePage>? get() = kv.get("home_pages")?.let(HomePages::decode)
@@ -75,6 +78,20 @@ class Settings(private val kv: Kv) {
     /** Apps at the bottom of every home page, in the user's order; null until first set up. */
     val dockOrNull: List<String>? get() = kv.get("dock")?.split(',')?.filter { it.isNotEmpty() }
     var dock: List<String> get() = dockOrNull.orEmpty(); set(v) = set("dock", v.distinct().take(HomePages.MAX_DOCK).joinToString(","))
+    /** The tip about the old launcher shows on the home screen after switching the full theme on, until it is closed. */
+    var swipeTip: Boolean get() = kv.get("swipe_tip") == "true"; set(v) = set("swipe_tip", v)
+    /** Tapping an empty place of the home screen twice turns the screen off. */
+    var doubleTapOff: Boolean get() = kv.get("double_off") == "true"; set(v) = set("double_off", v)
+
+    /** A newly installed app can be woken without the breath. */
+    var newWakesFree: Boolean get() = kv.get("new_free") == "true"; set(v) = set("new_free", v)
+    /** Apps installed from now on start awake. */
+    var newStartsAwake: Boolean get() = kv.get("new_awake") == "true"; set(v) = set("new_awake", v)
+    /** When each app was first seen on this phone, in time since 1970; an app that comes back keeps its first time. */
+    var seenApps: Map<String, Long>
+        get() = kv.get("seen_apps").orEmpty().split(';').mapNotNull { e -> e.substringAfter('=', "").toLongOrNull()?.let { e.substringBefore('=') to it } }.toMap()
+        set(v) { kv.put("seen_apps" to v.entries.joinToString(";") { "${it.key}=${it.value}" }) }
+
     /** Shortcuts on the lock screen, off until the user turns them on. */
     var lockLinksOn: Boolean get() = kv.get("lock_on") == "true"; set(v) = set("lock_on", v)
     var lockLinks: List<Link> get() = HomePages.shortcuts(kv.get("lock_links")?.lines()?.mapNotNull(Link::decode), homePages)
@@ -85,12 +102,21 @@ class Settings(private val kv: Kv) {
     /** The user's own choice for an app, or null when it follows the default for its kind. */
     fun notifyChoice(pkg: String): NotifyMode? = kv.get("notify_$pkg")?.let { v -> NotifyMode.entries.firstOrNull { it.name == v } }
     fun setNotify(pkg: String, mode: NotifyMode?) { kv.put("notify_$pkg" to mode?.name); bump() }
-    /** Messaging apps always reach the user, sleeping apps are silent, the rest is untouched. */
-    fun notifyMode(pkg: String, isAsleep: Boolean): NotifyMode = notifyChoice(pkg) ?: when {
-        Sleepy.isMessaging(pkg) -> NotifyMode.ALWAYS
-        isAsleep -> NotifyMode.SILENT
-        else -> NotifyMode.RING
-    }
+    /** Messaging apps always reach the user, sleeping apps wait for the digest or are silent, the rest is untouched. */
+    fun notifyMode(pkg: String, isAsleep: Boolean): NotifyMode = usable(
+        notifyChoice(pkg) ?: when {
+            Sleepy.isMessaging(pkg) -> NotifyMode.ALWAYS
+            isAsleep -> if (digestAsleep) NotifyMode.DIGEST else NotifyMode.SILENT
+            else -> NotifyMode.RING
+        },
+    )
+    /** Without any time a digest would never come, so its apps are only silent. */
+    fun usable(mode: NotifyMode) = if (mode == NotifyMode.DIGEST && digestTimes.isEmpty()) NotifyMode.SILENT else mode
+
+    /** Sleeping apps without a choice of their own wait for the digest. */
+    var digestAsleep: Boolean get() = kv.get("digest_asleep") != "false"; set(v) = set("digest_asleep", v)
+    var digestTimes: List<DigestTime> get() = kv.get("digest_times")?.let(Digest::decode) ?: Digest.START
+        set(v) = set("digest_times", Digest.encode(v.distinctBy { it.time }.sortedBy { it.time }.take(Digest.MAX_TIMES)))
     var quietTimes: List<QuietTime> get() = Quiet.decode(kv.get("quiet").orEmpty()); set(v) = set("quiet", Quiet.encode(v))
 
     fun shufflePicture(random: kotlin.random.Random = kotlin.random.Random.Default) {

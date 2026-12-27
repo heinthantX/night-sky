@@ -3,21 +3,84 @@ package app.nightsky.core
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-/** One page of the full theme's home screen. Apps keep the user's order. */
+/** One page of the full theme's home screen. [apps] keeps the user's order; see [Link.entry] for what one can be. */
 data class HomePage(val id: String, val name: String, val apps: List<String>)
 
-/** A widget on a home page: Android's id for it and its height in dp. */
-data class PageSlot(val id: Int, val height: Int) {
-    companion object {
-        const val MIN_HEIGHT = 60
-        const val MAX_HEIGHT = 480
-        const val MAX_ON_PAGE = 4
+/** A widget on a home page: Android's id for it, and its place and size on the page's grid. */
+data class PageSlot(val id: Int, val x: Int, val y: Int, val w: Int, val h: Int) {
+    val bottom get() = y + h
+    fun hits(o: PageSlot) = id != o.id && x < o.x + o.w && o.x < x + w && y < o.bottom && o.y < bottom
 
-        fun encode(slots: List<PageSlot>) = slots.joinToString(",") { "${it.id}:${it.height}" }
-        fun decode(text: String) = text.split(',').mapNotNull { part ->
-            val id = part.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
-            PageSlot(id, (part.substringAfter(':').toIntOrNull() ?: 160).coerceIn(MIN_HEIGHT, MAX_HEIGHT))
-        }.distinctBy { it.id }
+    companion object {
+        const val COLUMNS = 4
+        const val MAX_ROWS = 6
+        const val MAX_ON_PAGE = 8
+        /** Heights in dp were saved up to version 1.3; one row of the grid is about this tall. */
+        private const val OLD_ROW = 93
+
+        fun encode(slots: List<PageSlot>) = slots.joinToString(",") { "${it.id}:${it.x}:${it.y}:${it.w}:${it.h}" }
+
+        /** Also reads "id:height" of version 1.3: full-width rows in the same order. */
+        fun decode(text: String): List<PageSlot> = text.split(',').fold(emptyList<PageSlot>()) { done, part ->
+            val f = part.split(':').map { it.toIntOrNull() ?: return@fold done }
+            val slot = when (f.size) {
+                2 -> PageSlot(f[0], 0, done.maxOfOrNull { it.bottom } ?: 0, COLUMNS, Grid.rows(f[1], OLD_ROW))
+                5 -> Grid.inside(PageSlot(f[0], f[1], f[2], f[3], f[4]))
+                else -> return@fold done
+            }
+            if (done.any { it.id == slot.id }) done else done + slot
+        }
+    }
+}
+
+/** The four columns a page's widgets sit on. Rows are as many as needed. */
+object Grid {
+    /** Rows needed for a height, both in dp. */
+    fun rows(height: Int, row: Int) = ((height + row / 2) / row.coerceAtLeast(1)).coerceIn(1, PageSlot.MAX_ROWS)
+
+    /** Kept inside the four columns, whatever was asked. */
+    fun inside(s: PageSlot): PageSlot {
+        val w = s.w.coerceIn(1, PageSlot.COLUMNS)
+        return s.copy(x = s.x.coerceIn(0, PageSlot.COLUMNS - w), y = s.y.coerceAtLeast(0), w = w, h = s.h.coerceIn(1, PageSlot.MAX_ROWS))
+    }
+
+    /** Puts [moved] exactly where it was dropped. Whatever it covers moves down, and empty rows close up. */
+    fun drop(slots: List<PageSlot>, moved: PageSlot): List<PageSlot> {
+        val m = inside(moved)
+        val before = slots.firstOrNull { it.id == m.id }
+        var others = slots.filter { it.id != m.id }.sortedWith(compareBy({ it.y }, { it.x }))
+        // Moved down onto another one: that one takes the place that became free, so the two change places.
+        if (before != null && m.y > before.y) others.filter { it.hits(m) }.forEach { s ->
+            val rest = others.filter { it.id != s.id } + m
+            val up = (0..s.y).map { s.copy(y = it) }.firstOrNull { at -> rest.none { it.hits(at) } } ?: return@forEach
+            others = others.map { if (it.id == s.id) up else it }
+        }
+        val fixed = mutableListOf(m)
+        others.sortedWith(compareBy({ it.y }, { it.x })).forEach { s ->
+            var at = s
+            while (true) at = at.copy(y = fixed.filter { it.hits(at) }.maxOfOrNull { it.bottom } ?: break)
+            fixed += at
+        }
+        return close(fixed)
+    }
+
+    /** The first free place for a new widget, from the top. */
+    fun add(slots: List<PageSlot>, id: Int, w: Int, h: Int): List<PageSlot> {
+        val new = inside(PageSlot(id, 0, 0, w, h))
+        val end = slots.maxOfOrNull { it.bottom } ?: 0
+        for (y in 0..end) for (x in 0..PageSlot.COLUMNS - new.w) {
+            val at = new.copy(x = x, y = y)
+            if (slots.none { it.hits(at) }) return slots + at
+        }
+        return slots + new.copy(y = end)
+    }
+
+    fun remove(slots: List<PageSlot>, id: Int) = close(slots.filter { it.id != id })
+
+    /** Rows without any widget would only be a hole in the page. */
+    fun close(slots: List<PageSlot>): List<PageSlot> {
+        val used = slots.flatMap { it.y until it.bottom }.toSortedSet().toList()
+        return slots.map { it.copy(y = used.indexOf(it.y)) }.sortedWith(compareBy({ it.y }, { it.x }))
     }
 }
 
@@ -30,7 +93,12 @@ data class Link(val kind: Kind, val value: String) {
     val pkg: String? get() = if (kind == Kind.PAGE) null else value.substringBefore('/')
     val shortcutId: String? get() = if (kind == Kind.SHORTCUT) URLDecoder.decode(value.substringAfter('/'), "UTF-8") else null
 
+    /** How it is written in a page or in the bottom row, where a plain package name has always meant the app. */
+    val entry: String get() = if (kind == Kind.APP) value else encode()
+
     companion object {
+        fun ofEntry(text: String): Link = decode(text) ?: Link(Kind.APP, text)
+
         fun decode(text: String): Link? {
             val kind = Kind.entries.firstOrNull { it.name == text.substringBefore(':') } ?: return null
             val value = text.substringAfter(':', "")
@@ -82,6 +150,10 @@ object HomePages {
 
     /** Pins an app to the dock or takes it off; a full dock takes no more. */
     fun toggleDock(dock: List<String>, pkg: String) = if (pkg in dock) dock - pkg else if (dock.size < MAX_DOCK) dock + pkg else dock
+
+    /** Every app shortcut in use anywhere; Android must keep all of them pinned, whichever place they are in. */
+    fun shortcutsInUse(lock: List<Link>, dock: List<String>, pages: List<HomePage>) =
+        (lock + (dock + pages.flatMap { it.apps }).map(Link::ofEntry)).filter { it.kind == Link.Kind.SHORTCUT }.distinct()
 
     fun <T> move(list: List<T>, from: Int, to: Int): List<T> =
         if (from !in list.indices || to !in list.indices) list else list.toMutableList().apply { add(to, removeAt(from)) }

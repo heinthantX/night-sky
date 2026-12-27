@@ -6,9 +6,27 @@
         <item quantity="one">%d notification waited for you</item>
         <item quantity="other">%d notifications waited for you</item>
     </plurals>
+    <string name="quiet_channel_digest">Digest</string>
+    <string name="quiet_digest_title">%1$s: %2$d</string>
+    <string name="quiet_digest_more">and %1$d more</string>
+    <string name="quiet_digest">At set times</string>
+    <string name="quiet_digest_note">Collected, then shown together</string>
+    <string name="quiet_digest_heading">Digest</string>
+    <string name="quiet_digest_switch">Sleeping apps wait for the digest</string>
+    <string name="quiet_digest_switch_note">Their notifications come together at the times below, one card for each app. Messaging apps, calls and alarms still reach you at once.</string>
+    <string name="quiet_digest_add">Add a time</string>
+    <string name="quiet_digest_none">No times, so sleeping apps are only silent.</string>
+    <string name="quiet_digest_next">Next: %1$s</string>
+    <plurals name="quiet_digest_now">
+        <item quantity="one">Show %1$d waiting now</item>
+        <item quantity="other">Show %1$d waiting now</item>
+    </plurals>
+    <string name="quiet_digest_remove">Remove %1$s</string>
+    <string name="quiet_digest_days">On these days</string>
+    <string name="quiet_every_day">Every day</string>
     <string name="quiet_title">Notifications</string>
     <string name="quiet_switch">Manage my notifications</string>
-    <string name="quiet_switch_note">Off means Night Sky leaves every notification alone. Calls and alarms are never touched.</string>
+    <string name="quiet_switch_note">Choose which apps reach you at once and which wait for your set times. Off means Night Sky leaves every notification alone. Calls and alarms are never touched.</string>
     <string name="quiet_need_access">Android needs your permission first, so Night Sky can see notifications as they arrive. They stay on this phone.</string>
     <string name="quiet_allow">Give permission</string>
     <string name="quiet_times">Quiet times</string>

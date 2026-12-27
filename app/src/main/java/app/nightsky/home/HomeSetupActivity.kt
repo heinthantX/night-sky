@@ -22,7 +22,10 @@ class HomeSetupActivity : ComponentActivity() {
     private var changes by mutableIntStateOf(0)
 
     private val home = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (!FullTheme.isOn(this)) FullTheme.offer(this, false)
+        if (!FullTheme.isOn(this)) {
+            FullTheme.offer(this, false)
+            NightSky.gate(this).settings.swipeTip = false
+        }
         changes++
     }
 
@@ -34,7 +37,7 @@ class HomeSetupActivity : ComponentActivity() {
         setContent {
             NightTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    HomeSetup(gate, intent.getStringExtra("edit"), changes, Modifier.safeDrawingPadding(), ::setFullTheme)
+                    HomeSetup(gate, changes, Modifier.safeDrawingPadding(), ::setFullTheme)
                 }
             }
         }
@@ -47,6 +50,8 @@ class HomeSetupActivity : ComponentActivity() {
 
     private fun setFullTheme(on: Boolean) {
         FullTheme.offer(this, on)
+        // Set before the question: Android opens the new home screen before it answers here.
+        NightSky.gate(this).settings.swipeTip = on
         if (on) home.launch(FullTheme.question(this)) else startActivity(Phone.homeIntent())
     }
 }

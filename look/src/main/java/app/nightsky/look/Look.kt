@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
@@ -15,7 +17,7 @@ import android.util.Log
 import app.nightsky.core.Mood
 import app.nightsky.core.Picture
 
-enum class SkyWidget { COUNT, WEEK, SKY, BREATHE, DRAWER }
+enum class SkyWidget { COUNT, WEEK, SKY, BREATHE, DRAWER, CLOCK, DATE, BATTERY, PHOTO, COUNTDOWN }
 
 /** What the app module can ask of the look: widgets, wallpaper and fonts. */
 object Look {
@@ -31,6 +33,30 @@ object Look {
         return manager.isRequestPinAppWidgetSupported &&
             manager.requestPinAppWidget(Widgets.provider(context, widget), null, null)
     }
+
+    /** What a widget looks like, for lists to choose from. */
+    fun preview(context: Context, kind: SkyWidget, px: Int): Bitmap {
+        if (kind != SkyWidget.CLOCK) return WidgetArt.draw(context, kind, Widgets.sample(kind), px, px, WidgetArt.frames(kind) / 3)
+        return Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b ->
+            context.getDrawable(R.drawable.look_clock_face)?.run { setBounds(0, 0, px, px); draw(Canvas(b)) }
+        }
+    }
+
+    fun label(kind: SkyWidget): Int = when (kind) {
+        SkyWidget.COUNT -> R.string.look_widget_count
+        SkyWidget.WEEK -> R.string.look_widget_week
+        SkyWidget.SKY -> R.string.look_widget_sky
+        SkyWidget.BREATHE -> R.string.look_widget_breathe
+        SkyWidget.DRAWER -> R.string.look_widget_drawer
+        SkyWidget.CLOCK -> R.string.look_widget_clock
+        SkyWidget.DATE -> R.string.look_widget_date
+        SkyWidget.BATTERY -> R.string.look_widget_battery
+        SkyWidget.PHOTO -> R.string.look_widget_photo
+        SkyWidget.COUNTDOWN -> R.string.look_widget_countdown
+    }
+
+    /** Which of Night Sky's widgets this is, or null when it is another app's. */
+    fun kindOf(context: Context, provider: ComponentName?): SkyWidget? = SkyWidget.entries.firstOrNull { Widgets.provider(context, it) == provider }
 
     private fun wallpaper(context: Context) = ComponentName(context, SkyWallpaper::class.java)
 

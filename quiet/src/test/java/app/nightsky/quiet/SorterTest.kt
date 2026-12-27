@@ -9,7 +9,7 @@ class SorterTest {
     private fun act(n: Incoming, m: NotifyMode) = Sorter.act(n, m, setOf("dialer"))
 
     @Test fun eachChoice() = assertEquals(
-        listOf(Action.LEAVE, Action.LEAVE, Action.REPOST_SILENT, Action.KEEP_IN_APP, Action.REMOVE),
+        listOf(Action.LEAVE, Action.LEAVE, Action.REPOST_SILENT, Action.KEEP_FOR_DIGEST, Action.KEEP_IN_APP, Action.REMOVE),
         NotifyMode.entries.map { act(chat, it) },
     )
 

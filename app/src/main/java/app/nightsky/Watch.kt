@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import app.nightsky.core.NightSky
+import app.nightsky.quiet.DigestRun
 import java.text.DateFormat
 import java.util.Date
 
@@ -76,5 +77,8 @@ class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         RecapReceiver.schedule(context)
         Watch.ensure(context)
+        UseStore.get(context).keepOnceADay()
+        // A digest whose time passed while the phone was off, or after a changed clock.
+        DigestRun.check(context)
     }
 }

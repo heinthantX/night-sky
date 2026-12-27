@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.nightsky.AppFilter
+import app.nightsky.AppItem
 import app.nightsky.AppLists
 import app.nightsky.Batch
 import app.nightsky.R
@@ -53,9 +55,11 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
     val sorted = remember(apps) { apps?.let(AppLists::byName) }
     val list = rememberLazyListState()
     val now = System.currentTimeMillis()
+    val seen = remember(tick, resumes, apps) { gate.settings.seenApps }
+    fun isNew(app: AppItem) = AppLists.isNew(app, seen, startedAt, now)
     val shown = AppLists.shown(
         sorted.orEmpty(), query, filter,
-        isAwake = { it in locked || it in allowed }, isNew = { AppLists.isNew(it, startedAt, now) },
+        isAwake = { it in locked || it in allowed }, isNew = ::isNew,
     )
     // An app removed from the phone or made always awake in the meantime drops out of the selection.
     val selected = picked.toSet().intersect(sorted.orEmpty().map { it.pkg }.filterNot { it in locked }.toSet())
@@ -67,7 +71,9 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
     }
     /** One write for the whole batch, and one breath if it wakes anything. */
     fun change(pkgs: Set<String>, awake: Boolean) {
-        guard.ask(awake && Batch.wakes(gate.settings.allowed, pkgs, locked)) {
+        val waking = pkgs - gate.settings.allowed
+        val free = gate.settings.newWakesFree && sorted.orEmpty().filter { it.pkg in waking }.all(::isNew)
+        guard.ask(awake && !free && Batch.wakes(gate.settings.allowed, pkgs, locked)) {
             // Read again: the list may have changed during the breath.
             gate.settings.allowed = Batch.apply(gate.settings.allowed, pkgs, locked, awake)
         }
@@ -83,6 +89,12 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
                 Card {
                     Text(stringResource(R.string.shorts_card_title))
                     Note(stringResource(R.string.shorts_card_steps))
+                }
+                Card {
+                    Text(stringResource(R.string.new_title), style = MaterialTheme.typography.titleMedium)
+                    SwitchRow(stringResource(R.string.new_free), remember(tick) { gate.settings.newWakesFree }, stringResource(R.string.new_free_note)) { on -> guard.ask(on) { gate.settings.newWakesFree = on } }
+                    SwitchRow(stringResource(R.string.new_awake), remember(tick) { gate.settings.newStartsAwake }, stringResource(R.string.new_awake_note)) { on -> guard.ask(on) { gate.settings.newStartsAwake = on } }
+                    Note(stringResource(R.string.new_back_note))
                 }
             }
             stickyHeader {
@@ -103,7 +115,7 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
             items(shown, key = { it.pkg }) { app ->
                 AppRow(
                     app, locked = app.pkg in locked, awake = app.pkg in allowed,
-                    isNew = AppLists.isNew(app, startedAt, now),
+                    isNew = isNew(app),
                     onAwake = { change(setOf(app.pkg), it) },
                     selected = if (selecting) app.pkg in selected else null,
                     onSelect = { on -> select(if (on) selected + app.pkg else selected - app.pkg) },
@@ -115,10 +127,9 @@ fun AppsPage(gate: Gate, tick: Long, resumes: Int) {
             }
         }
         // The note and the search bar come first in the list; the bar stays on top and must not cover the row.
-        LetterRail(shown.map { it.label }) { i ->
-            val bar = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.size ?: 0
-            list.scrollToItem(2 + i, -bar)
-        }
+        fun bar() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.size ?: 0
+        fun top() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index >= 2 && it.offset + it.size > bar() + 1 }?.let { it.index - 2 } ?: 0
+        LetterRail(shown.map { it.label }, ::top) { list.scrollToItem(2 + it, -bar()) }
         }
         if (selecting) FlowRow(
             Modifier.fillMaxWidth().background(Tile).padding(horizontal = 16.dp, vertical = 8.dp),

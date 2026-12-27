@@ -39,8 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.nightsky.R
 import app.nightsky.core.Gate
+import app.nightsky.core.HomePages
+import app.nightsky.core.Link
 import app.nightsky.core.NightSky
 import app.nightsky.core.PageSlot
+import app.nightsky.look.Look
 import app.nightsky.ui.Card
 import app.nightsky.ui.LetterRail
 import app.nightsky.ui.LineButton
@@ -54,7 +57,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Puts a widget on a home page. It is opened with a page, and then lists every widget of the phone,
- * or by Android with a widget some app wants to add, and then asks for the page.
+ * or by Android with a widget or a shortcut some app wants to add, and then asks for the page.
  */
 class WidgetActivity : ComponentActivity() {
     private val host by lazy { AppWidgetHost(applicationContext, HomeWidgets.HOST) }
@@ -74,15 +77,17 @@ class WidgetActivity : ComponentActivity() {
         page = savedInstanceState?.getString("page") ?: intent.getStringExtra("page").orEmpty()
         id = savedInstanceState?.getInt("id") ?: AppWidgetManager.INVALID_APPWIDGET_ID
         request = runCatching { getSystemService(LauncherApps::class.java).getPinItemRequest(intent) }.getOrNull()
-            ?.takeIf { it.requestType == PinItemRequest.REQUEST_TYPE_APPWIDGET && it.isValid }
+            ?.takeIf { it.isValid }
         val offered = request?.getAppWidgetProviderInfo(this)
-        if (offered == null && page.isEmpty()) return finish()
+        val shortcut = request?.shortcutInfo
+        if (offered == null && shortcut == null && page.isEmpty()) return finish()
         HomeWidgets.choosing = true
         val gate = NightSky.gate(this)
         setContent {
             NightTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    if (offered != null) PageChoice(gate, offered.loadLabel(packageManager), ::finish) { page = it; place(offered) }
+                    if (shortcut != null) ShortcutChoice(gate, Shortcuts.label(shortcut), ::finish) { page = it; keepShortcut(Link.shortcut(shortcut.`package`, shortcut.id)) }
+                    else if (offered != null) PageChoice(gate, offered.loadLabel(packageManager), ::finish) { page = it; place(offered) }
                     else WidgetChoice(::finish, ::place)
                 }
             }
@@ -125,6 +130,17 @@ class WidgetActivity : ComponentActivity() {
         if (requestCode == CONFIGURE) if (resultCode == Activity.RESULT_OK) keep() else drop()
     }
 
+    /** Android pins it with the answer; only then it is written down, and pinned together with the others of its app. */
+    private fun keepShortcut(link: Link) {
+        val s = NightSky.gate(this).settings
+        if (runCatching { request?.accept() }.getOrNull() != true) return say(getString(R.string.widget_failed))
+        s.homePages = s.homePages.map { p -> if (p.id == page && link.entry !in p.apps) p.copy(apps = FullTheme.here(this, p.apps) + link.entry) else p }
+        Shortcuts.syncPins(this, s)
+        say(getString(R.string.shortcut_added))
+        startActivity(FullTheme.pageIntent(this, page))
+        finish()
+    }
+
     private fun keep() {
         HomeWidgets.add(this, page, id)
         request?.let { r ->
@@ -165,6 +181,25 @@ private fun PageChoice(gate: Gate, widget: String, cancel: () -> Unit, pick: (St
     }
 }
 
+@Composable
+private fun ShortcutChoice(gate: Gate, name: String, cancel: () -> Unit, pick: (String) -> Unit) {
+    val context = LocalContext.current
+    val pages = remember { gate.settings.homePages.map { it to FullTheme.here(context, it.apps).size } }
+    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(20.dp)) {
+        item { Title(stringResource(R.string.widget_where)); Note(name) }
+        items(pages, { it.first.id }) { (page, count) ->
+            val full = count >= HomePages.MAX_APPS
+            Box(Modifier.clickable(!full, role = Role.Button) { pick(page.id) }) {
+                Card {
+                    Text(page.name, style = MaterialTheme.typography.titleMedium)
+                    Note(stringResource(if (full) R.string.place_apps_full else R.string.place_apps_here, count, HomePages.MAX_APPS))
+                }
+            }
+        }
+        item { LineButton(stringResource(R.string.cancel), onClick = cancel) }
+    }
+}
+
 private class Choice(val info: AppWidgetProviderInfo, val app: String, val name: String)
 
 private fun choices(c: Context) = AppWidgetManager.getInstance(c).installedProviders
@@ -184,6 +219,7 @@ private fun WidgetChoice(cancel: () -> Unit, pick: (AppWidgetProviderInfo) -> Un
             Box(Modifier.weight(1f)) { Title(stringResource(R.string.widget_add)) }
             LineButton(stringResource(R.string.cancel), onClick = cancel)
         }
+        Note(stringResource(R.string.widget_nothing_note), Modifier.padding(bottom = 8.dp, end = 12.dp))
         if (all == null) Note(stringResource(R.string.loading)) else if (shown.isEmpty()) Note(stringResource(R.string.no_match))
         Box(Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize().padding(end = RailWidth), list) {
@@ -200,7 +236,7 @@ private fun WidgetChoice(cancel: () -> Unit, pick: (AppWidgetProviderInfo) -> Un
                     }
                 }
             }
-            LetterRail(shown.map { it.app }) { list.scrollToItem(it) }
+            LetterRail(shown.map { it.app }, { list.firstVisibleItemIndex }) { list.scrollToItem(it) }
         }
         SearchBox(query, Modifier.padding(top = 8.dp, end = 12.dp)) { query = it }
     }
@@ -211,6 +247,7 @@ private fun Preview(info: AppWidgetProviderInfo) {
     val context = LocalContext.current
     val image by produceState<Bitmap?>(null, info.provider) {
         value = withContext(Dispatchers.IO) {
+            Look.kindOf(context, info.provider)?.let { return@withContext Look.preview(context, it, 240) }
             runCatching { (info.loadPreviewImage(context, 0) ?: info.loadIcon(context, 0))?.let { small(it, 240) } }.getOrNull()
         }
     }

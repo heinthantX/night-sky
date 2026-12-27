@@ -3,6 +3,7 @@ package app.nightsky.look
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.database.Cursor
 import android.net.Uri
@@ -17,6 +18,7 @@ class LookInit : ContentProvider() {
         val app = context?.applicationContext ?: return false
         val time = IntentFilter().apply { Widgets.TIME_ACTIONS.forEach(::addAction) }
         app.registerReceiver(RefreshReceiver(), time, Context.RECEIVER_NOT_EXPORTED)
+        app.registerReceiver(BatteryReceiver(), IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         CoroutineScope(Dispatchers.Default).launch {
             Widgets.run { Widgets.publishPreviews(app) }
             NightSky.gate(app).settings.rev.collect { Widgets.refresh(app) }

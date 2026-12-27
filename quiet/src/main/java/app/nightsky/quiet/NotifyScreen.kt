@@ -25,10 +25,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,12 +38,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.nightsky.core.Digest
+import app.nightsky.core.DigestTime
 import app.nightsky.core.Gate
 import app.nightsky.core.NightSky
 import app.nightsky.core.NotifyMode
 import app.nightsky.core.QuietTime
 import app.nightsky.look.Icons
 import java.time.DayOfWeek
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
@@ -72,14 +77,14 @@ private fun loadApps(context: Context, gate: Gate): List<Row> {
 @Composable private fun name(m: NotifyMode) = stringResource(
     when (m) {
         NotifyMode.ALWAYS -> R.string.quiet_always; NotifyMode.RING -> R.string.quiet_ring; NotifyMode.SILENT -> R.string.quiet_silent
-        NotifyMode.IN_APP -> R.string.quiet_in_app; NotifyMode.BLOCK -> R.string.quiet_block
+        NotifyMode.DIGEST -> R.string.quiet_digest; NotifyMode.IN_APP -> R.string.quiet_in_app; NotifyMode.BLOCK -> R.string.quiet_block
     },
 )
 
 @Composable private fun note(m: NotifyMode) = stringResource(
     when (m) {
         NotifyMode.ALWAYS -> R.string.quiet_always_note; NotifyMode.RING -> R.string.quiet_ring_note; NotifyMode.SILENT -> R.string.quiet_silent_note
-        NotifyMode.IN_APP -> R.string.quiet_in_app_note; NotifyMode.BLOCK -> R.string.quiet_block_note
+        NotifyMode.DIGEST -> R.string.quiet_digest_note; NotifyMode.IN_APP -> R.string.quiet_in_app_note; NotifyMode.BLOCK -> R.string.quiet_block_note
     },
 )
 
@@ -95,6 +100,10 @@ fun NotifyScreen(modifier: Modifier = Modifier) {
     LifecycleResumeEffect(Unit) { access = hasNotificationAccess(context); onPauseOrDispose {} }
     val apps by produceState(emptyList<Row>(), rev) { value = withContext(Dispatchers.Default) { loadApps(context, gate) } }
     val held by produceState(emptyList<Held>(), heldRev) { value = withContext(Dispatchers.IO) { store.all() } }
+    val waiting by produceState(0, heldRev) { value = withContext(Dispatchers.IO) { store.waiting().size } }
+    // Changed times need a new alarm, and what no longer has to wait comes at once.
+    LaunchedEffect(rev) { DigestRun.check(context) }
+    var timing by remember { mutableStateOf<DigestTime?>(null) }
     var editing by remember { mutableStateOf<QuietTime?>(null) }
     var choosing by remember { mutableStateOf<Row?>(null) }
     var search by remember { mutableStateOf("") }
@@ -118,6 +127,8 @@ fun NotifyScreen(modifier: Modifier = Modifier) {
             }
         }
         if (on && access) {
+            item { Head(R.string.quiet_digest_heading) }
+            item { DigestCard(remember(rev) { s.digestAsleep }, remember(rev) { s.digestTimes }, waiting, { s.digestAsleep = it }, { DigestRun.check(context, now = true) }, { s.digestTimes = s.digestTimes - it }) { timing = it } }
             item { Head(R.string.quiet_times) }
             if (times.isEmpty()) item { Text(stringResource(R.string.quiet_times_empty), color = soft) }
             items(times, { "t" + it.id }) { q ->
@@ -172,6 +183,9 @@ fun NotifyScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    timing?.let { t ->
+        DigestEditor(t, { timing = null }) { new -> s.digestTimes = s.digestTimes.filter { it.time != t.time && it.time != new.time } + new; timing = null }
+    }
     editing?.let { q ->
         TimeEditor(q, isNew = times.none { it.id == q.id }, onClose = { editing = null }, onDelete = { s.quietTimes = times.filter { it.id != q.id }; editing = null }) { saved ->
             s.quietTimes = if (times.any { it.id == saved.id }) times.map { if (it.id == saved.id) saved else it } else times + saved
@@ -246,11 +260,7 @@ private fun TimeEditor(q: QuietTime, isNew: Boolean, onClose: () -> Unit, onDele
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(t.name, { t = t.copy(name = it.take(30)) }, label = { Text(stringResource(R.string.quiet_name)) }, singleLine = true)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DayOfWeek.entries.forEach { d ->
-                        FilterChip(d in t.days, { t = t.copy(days = if (d in t.days) t.days - d else t.days + d) }, { Text(d.getDisplayName(TextStyle.SHORT, locale())) })
-                    }
-                }
+                DayChips(t.days) { t = t.copy(days = it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ picking = true }) { Text(stringResource(R.string.quiet_from) + " " + clock(t.from)) }
                     OutlinedButton({ picking = false }) { Text(stringResource(R.string.quiet_to) + " " + clock(t.to)) }
@@ -273,5 +283,63 @@ private fun TimeEditor(q: QuietTime, isNew: Boolean, onClose: () -> Unit, onDele
             { TextButton({ val v = LocalTime.of(state.hour, state.minute); t = if (from) t.copy(from = v) else t.copy(to = v); picking = null }) { Text(stringResource(R.string.quiet_ok)) } },
             text = { TimePicker(state) },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DigestCard(
+    asleep: Boolean, times: List<DigestTime>, waiting: Int, setAsleep: (Boolean) -> Unit, showNow: () -> Unit, remove: (DigestTime) -> Unit, edit: (DigestTime) -> Unit,
+) = Tile {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().toggleable(asleep, role = Role.Switch, onValueChange = setAsleep), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.quiet_digest_switch), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Switch(asleep, null)
+    }
+    Text(stringResource(R.string.quiet_digest_switch_note), color = soft)
+    if (times.isEmpty()) Text(stringResource(R.string.quiet_digest_none), color = MaterialTheme.colorScheme.primary)
+    times.forEach { t ->
+        val says = stringResource(R.string.quiet_digest_remove, clock(t.time))
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { edit(t) }, verticalAlignment = Alignment.CenterVertically) {
+            Text(clock(t.time), Modifier.width(112.dp), style = MaterialTheme.typography.titleLarge)
+            Text(if (t.days.size == 7) stringResource(R.string.quiet_every_day) else days(t.days, locale()), Modifier.weight(1f), color = soft)
+            TextButton({ remove(t) }, Modifier.semantics { contentDescription = says }) { Text("✕", color = soft) }
+        }
+    }
+    Digest.next(times, LocalDateTime.now())?.let { next ->
+        val day = if (next.toLocalDate() == java.time.LocalDate.now()) "" else next.dayOfWeek.getDisplayName(TextStyle.SHORT, locale()) + " "
+        Text(stringResource(R.string.quiet_digest_next, day + clock(next.toLocalTime())), color = soft)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (times.size < Digest.MAX_TIMES) OutlinedButton({ edit(DigestTime(LocalTime.of(9, 0))) }) { Text(stringResource(R.string.quiet_digest_add)) }
+        if (waiting > 0) Button(showNow) { Text(pluralStringResource(R.plurals.quiet_digest_now, waiting, waiting)) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun DigestEditor(t: DigestTime, close: () -> Unit, save: (DigestTime) -> Unit) {
+    var on by remember(t) { mutableStateOf(t.days) }
+    val state = rememberTimePickerState(t.time.hour, t.time.minute, DateFormat.is24HourFormat(LocalContext.current))
+    AlertDialog(
+        close,
+        { TextButton({ save(DigestTime(LocalTime.of(state.hour, state.minute), on)) }, enabled = on.isNotEmpty()) { Text(stringResource(R.string.quiet_save)) } },
+        dismissButton = { TextButton(close) { Text(stringResource(R.string.quiet_cancel)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                TimePicker(state)
+                Text(stringResource(R.string.quiet_digest_days), style = MaterialTheme.typography.titleMedium)
+                DayChips(on) { on = it }
+            }
+        },
+    )
+}
+
+/** The days that count are white, so a look is enough. */
+@Composable
+private fun DayChips(on: Set<DayOfWeek>, set: (Set<DayOfWeek>) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color(0xFF111111))
+    DayOfWeek.entries.forEach { d ->
+        FilterChip(d in on, { set(if (d in on) on - d else on + d) }, { Text(d.getDisplayName(TextStyle.SHORT, locale())) }, colors = colors)
     }
 }

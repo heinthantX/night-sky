@@ -18,6 +18,8 @@ import android.os.SystemClock
 import android.util.Log
 import app.nightsky.core.NightSky
 import app.nightsky.home.LockLinks
+import app.nightsky.home.ScreenOff
+import app.nightsky.look.Shuffler
 
 /** Watches which app is in front and puts the pause over sleeping ones. */
 class WatchService : Service() {
@@ -37,7 +39,15 @@ class WatchService : Service() {
     private val warning = PassWarning()
 
     private val screen = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = update()
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT) Shuffler.unlocked(context)
+            // Usually the dark screen has done this itself already.
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                ScreenOff.restore(context)
+                UseStore.get(context).keepOnceADay()
+            }
+            update()
+        }
     }
 
     private val poll = object : Runnable {
@@ -124,6 +134,7 @@ class WatchService : Service() {
 
     private fun beat() {
         beatAt = SystemClock.elapsedRealtime()
+        Shuffler.day(this)
         // After "pause everything" there is no beat, or the next start would report a gap.
         if (!NightSky.gate(this).settings.running) return
         Watch.prefs(this).edit().putLong("beat", System.currentTimeMillis()).apply()

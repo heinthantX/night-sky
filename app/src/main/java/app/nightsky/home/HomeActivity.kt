@@ -20,8 +20,7 @@ import app.nightsky.ui.NightTheme
 class HomeActivity : ComponentActivity() {
     private val widgets by lazy { AppWidgetHost(applicationContext, HomeWidgets.HOST) }
     private var resumes by mutableIntStateOf(0)
-    /** The page to show, with a number so the same page can be asked for twice. */
-    private var wanted by mutableStateOf(0 to "")
+    private var wanted by mutableStateOf(Wanted(0, "", false))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +28,7 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         if (savedInstanceState == null) { go(intent); runCatching { HomeWidgets.tidy(this) } }
         val gate = NightSky.gate(this)
-        setContent { NightTheme { CompositionLocalProvider(LocalHomePress provides wanted.first) { HomeScreen(gate, resumes, wanted, widgets) } } }
+        setContent { NightTheme { CompositionLocalProvider(LocalHomePress provides wanted.number) { HomeScreen(gate, resumes, wanted, widgets) { moveTaskToBack(true) } } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -37,7 +36,7 @@ class HomeActivity : ComponentActivity() {
         go(intent)
     }
 
-    private fun go(intent: Intent) { wanted = wanted.first + 1 to intent.getStringExtra("page").orEmpty() }
+    private fun go(intent: Intent) { wanted = Wanted(wanted.number + 1, intent.getStringExtra("page").orEmpty(), intent.getBooleanExtra("edit", false)) }
 
     override fun onStart() {
         super.onStart()
@@ -53,6 +52,7 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Watch.ensure(this)
+        ScreenOff.restore(this)
         resumes++
     }
 }

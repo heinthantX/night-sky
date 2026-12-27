@@ -56,12 +56,6 @@ class HomePagesTest {
         assertEquals(emptyMap<String, List<String>>(), Link.pins(listOf(Link(Link.Kind.APP, "x")), emptyList()))
     }
 
-    @Test fun widgetsOfAPageSurviveSavingAndBadParts() {
-        val slots = listOf(PageSlot(7, 120), PageSlot(9, 300))
-        assertEquals(slots, PageSlot.decode(PageSlot.encode(slots) + ",x:1,7:200")); assertEquals(emptyList<PageSlot>(), PageSlot.decode(""))
-        assertEquals(listOf(PageSlot(3, PageSlot.MAX_HEIGHT)), PageSlot.decode("3:9999"))
-    }
-
     @Test fun aFullDockTakesNoMore() {
         val full = listOf("a", "b", "c", "d", "e")
         assertEquals(full, HomePages.toggleDock(full, "f")); assertEquals(listOf("a", "c", "d", "e"), HomePages.toggleDock(full, "b"))

@@ -1,41 +1,41 @@
 package app.nightsky.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.nightsky.AppItem
 import app.nightsky.AppLists
 import app.nightsky.R
 import app.nightsky.core.Gate
+import app.nightsky.home.Remove
 
+/** The calm page of secondary apps. Hold one to take it out, or choose them all in one list. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) -> Unit) {
@@ -43,52 +43,90 @@ fun Drawer(gate: Gate, resumes: Int, launch: (String) -> Unit, info: (String) ->
     val apps = installedApps(resumes)
     var query by rememberSaveable { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
-    val grid = rememberLazyGridState()
-    val chosen = remember(rev, apps) { gate.settings.drawerOrNull ?: apps?.let(AppLists::drawerDefault) }
-    // The first preselection is saved, so the drawer widget shows the same apps.
-    LaunchedEffect(apps != null) {
-        if (apps != null && gate.settings.drawerOrNull == null) gate.settings.drawer = AppLists.drawerDefault(apps)
-    }
-    // Editing and searching look through every app; otherwise only the chosen ones show.
-    val shown = AppLists.search(apps.orEmpty(), query).filter { editing || query.isNotBlank() || it.pkg in chosen.orEmpty() }
+    val chosen = remember(rev, apps) {
+        val saved = gate.settings.drawerOrNull
+        when { apps == null -> saved; saved == null -> AppLists.drawerDefault(apps); gate.settings.drawerOrdered -> saved; else -> AppLists.byName(apps, saved) }
+    }.orEmpty()
+    // The first list is saved, so the drawer widget shows the same apps in the same order.
+    LaunchedEffect(apps != null) { if (apps != null && !gate.settings.drawerOrdered) gate.settings.drawer = chosen }
+    // Read again at the tap, so quick taps never undo each other.
+    fun put(pkg: String, inside: Boolean) { gate.settings.drawer = if (inside) gate.settings.drawer + pkg else gate.settings.drawer - pkg }
+    val inside = remember(apps, chosen) { AppLists.inOrder(apps.orEmpty(), chosen) }
+    val found = remember(apps, query) { AppLists.search(apps.orEmpty(), query) }
+    BackHandler(editing || query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else editing = false }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.drawer_label), style = MaterialTheme.typography.headlineLarge,
+                stringResource(if (editing) R.string.drawer_choose else R.string.drawer_label), style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
-            LineButton(stringResource(if (editing) R.string.done else R.string.edit)) { editing = !editing }
+            if (editing) MainButton(stringResource(R.string.done)) { editing = false; query = "" }
+            else LineButton(stringResource(R.string.edit)) { editing = true; query = "" }
         }
-        if (editing) Note(stringResource(R.string.drawer_edit_note), Modifier.padding(top = 8.dp))
-        if (apps == null) Note(stringResource(R.string.loading)) else if (shown.isEmpty()) Note(stringResource(R.string.drawer_empty))
         Box(Modifier.weight(1f).padding(top = 12.dp)) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(76.dp), Modifier.fillMaxSize().padding(end = if (editing) RailWidth else 0.dp), grid,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            items(shown, key = { it.pkg }) { app ->
-                val inDrawer = app.pkg in chosen.orEmpty()
-                val press = if (editing) {
-                    Modifier.toggleable(inDrawer, role = Role.Checkbox) {
-                        gate.settings.drawer = if (it) chosen.orEmpty() + app.pkg else chosen.orEmpty() - app.pkg
+            if (apps == null) Note(stringResource(R.string.loading))
+            else if (editing) Choose(inside, found, query.isNotBlank(), chosen.toSet(), ::put) { order -> gate.settings.drawer = order.map { it.pkg }.let { it + (gate.settings.drawer - it.toSet()) } }
+            else {
+                val shown = if (query.isBlank()) inside else found
+                if (shown.isEmpty()) Note(stringResource(R.string.drawer_empty))
+                LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(shown, key = { it.pkg }) { app ->
+                        var menu by remember { mutableStateOf(false) }
+                        val isIn = app.pkg in chosen
+                        Box {
+                            Column(
+                                Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = stringResource(R.string.options), onLongClick = { menu = true }) { launch(app.pkg) },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Character(app, asleep = gate.isAsleep(app.pkg))
+                                Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            }
+                            DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem({ Text(stringResource(if (isIn) R.string.drawer_out else R.string.drawer_in)) }, { menu = false; put(app.pkg, !isIn) })
+                                DropdownMenuItem({ Text(stringResource(R.string.app_info)) }, { menu = false; info(app.pkg) })
+                            }
+                        }
                     }
-                } else {
-                    Modifier.combinedClickable(
-                        onClick = { launch(app.pkg) },
-                        onLongClickLabel = stringResource(R.string.app_info), onLongClick = { info(app.pkg) },
-                    )
-                }
-                Column(press, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Character(app, asleep = gate.isAsleep(app.pkg))
-                    Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    if (editing) Note(stringResource(if (inDrawer) R.string.in_drawer else R.string.not_in_drawer))
                 }
             }
         }
-        // The few apps outside editing need no letters.
-        if (editing) LetterRail(shown.map { it.label }) { grid.scrollToItem(it) }
-        }
         SearchBox(query, Modifier.padding(vertical = 8.dp)) { query = it }
     }
+}
+
+/** What is in the drawer first, to drag or take out; below it every app with a tick box. */
+@Composable
+private fun Choose(inside: List<AppItem>, found: List<AppItem>, searching: Boolean, chosen: Set<String>, put: (String, Boolean) -> Unit, sort: (List<AppItem>) -> Unit) = Box(Modifier.fillMaxSize()) {
+    val list = rememberLazyListState()
+    val above = if (searching) 0 else 3
+    LazyColumn(Modifier.fillMaxSize().padding(end = RailWidth + 4.dp), list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!searching) {
+            item(key = "in") { Heading(stringResource(R.string.drawer_count, inside.size)); Note(stringResource(if (inside.isEmpty()) R.string.drawer_none else R.string.drawer_sort)) }
+            item(key = "order") {
+                DragList(inside, { it.pkg }, sort) { app ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Tile).padding(start = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Character(app, asleep = false, size = 40)
+                        Text(app.label, Modifier.weight(1f))
+                        Remove(app.label) { put(app.pkg, false) }
+                    }
+                }
+            }
+            item(key = "all") { Heading(stringResource(R.string.all_apps)); Note(stringResource(R.string.drawer_edit_note)) }
+        }
+        if (found.isEmpty()) item(key = "none") { Note(stringResource(R.string.no_match)) }
+        items(found, { it.pkg }) { app ->
+            val on = app.pkg in chosen
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Tile else Color.Transparent)
+                    .toggleable(on, role = Role.Checkbox) { put(app.pkg, it) }.padding(horizontal = 12.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Character(app, asleep = false, size = 40)
+                Text(app.label, Modifier.weight(1f))
+                Checkbox(on, null)
+            }
+        }
+    }
+    LetterRail(found.map { it.label }, { list.firstVisibleItemIndex - above }) { list.scrollToItem(above + it) }
 }
