@@ -28,4 +28,7 @@ The release build is signed with your local debug key, so it is for your own pho
 
 Icons for more apps: put your own lists in `look/local/` (ignored by git) and run `node look/tools/icons.mjs`.
 
-Design and failure cases: [docs/design.md](docs/design.md). Fonts: Doto and Familjen Grotesk, licences in `look/licences`.
+Design and failure cases: [docs/design.md](docs/design.md).
+
+## Licence
+[MIT](LICENSE): use it, change it and share it, as long as the notice stays in. The fonts Doto and Familjen Grotesk have their own licences (OFL) in `look/licences`.
