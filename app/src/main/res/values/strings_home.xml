@@ -17,6 +17,11 @@
     <string name="page_choose">Add apps</string>
     <string name="page_empty">No apps here yet. Hold one in All apps and drag it here.</string>
     <string name="all_apps">All apps</string>
+    <string name="order_name">A–Z</string>
+    <string name="order_newest">Newest</string>
+    <string name="since_week">This week</string>
+    <string name="since_month">This month</string>
+    <string name="since_phone">Came with the phone</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="remove_named">Remove %1$s</string>

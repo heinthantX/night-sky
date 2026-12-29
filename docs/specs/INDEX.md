@@ -12,3 +12,4 @@ One row per spec file. Load a spec only when its row matches the task.
 | home-1-5-drag.md | Home 1.5 drag: hold, move, bottom-row pin, Remove/Cancel, edge paging, full-page rules; built | 2026-12-28 |
 | home-1-5-drag-fixes.md | Fixes: back swipe closes menu; two-line words clock; tap beside name no-op; built | 2026-12-28 |
 | home-1-6-drawers.md | Home 1.6 per-widget drawer apps, order, name; keys drawer_of_/drawer_name_; built | 2026-12-28 |
+| home-1-7-newest.md | Home 1.7 All apps A–Z/Newest switch: install-date groups, Came with the phone last; built | 2026-12-30 |

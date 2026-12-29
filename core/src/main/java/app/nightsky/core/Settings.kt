@@ -58,6 +58,9 @@ class Settings(private val kv: Kv) {
     /** The app list opens with the keyboard ready to search. */
     var searchFirst: Boolean get() = kv.get("search_first") == "true"; set(v) = set("search_first", v)
 
+    /** All apps lists the newest installs first instead of A to Z. */
+    var newestFirst: Boolean get() = kv.get("newest_first") == "true"; set(v) = set("newest_first", v)
+
     /** Which icons Night Sky shows: its own characters, a built-in style, or the package name of an icon pack. */
     var iconStyle: String get() = kv.get("icons") ?: "night"; set(v) = set("icons", v)
 

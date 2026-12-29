@@ -177,4 +177,26 @@ class LogicTest {
         p.move(-300f, 0f); p.move(0f, -61f); assertTrue(p.end()); assertFalse(p.end())
         p.move(0f, -61f); p.move(0f, 5f); assertFalse(p.end())
     }
+
+    @Test fun newestInstallsComeFirst() {
+        val zone = java.time.ZoneId.of("Asia/Bangkok"); val today = LocalDate.of(2026, 12, 30) // a Wednesday
+        fun at(d: String) = java.time.LocalDateTime.parse(d).atZone(zone).toInstant().toEpochMilli()
+        fun app(n: String, d: String?, phone: Boolean = false) = AppItem(n, n, installedAt = d?.let(::at) ?: 0, cameWithPhone = phone)
+        val apps = listOf(
+            app("clock", "2009-01-01T00:00", true), app("Files", "2026-12-30T08:00", true), app("unknown", null),
+            app("sunday", "2026-12-27T23:59"), app("monday", "2026-12-28T00:00"), app("ahead", "2027-02-01T00:00"),
+            app("b", "2026-10-05T10:00"), app("A", "2026-10-05T10:00"), app("old", "2025-10-05T10:00"),
+        )
+        fun groups(start: java.time.DayOfWeek) = AppLists.byDate(apps, today, zone, start).map { g -> Triple(g.since, g.month?.toString(), g.apps.map { it.pkg }) }
+        assertEquals(
+            listOf(
+                Triple(Since.WEEK, null, listOf("ahead", "monday")), Triple(Since.MONTH, null, listOf("sunday")),
+                Triple(Since.EARLIER, "2026-10", listOf("A", "b")), Triple(Since.EARLIER, "2025-10", listOf("old")),
+                Triple(Since.PHONE, null, listOf("clock", "Files", "unknown")),
+            ),
+            groups(java.time.DayOfWeek.MONDAY),
+        )
+        assertEquals(listOf("ahead", "monday", "sunday"), groups(java.time.DayOfWeek.SUNDAY).first().third)
+        assertEquals(emptyList<AppGroup>(), AppLists.byDate(emptyList(), today, zone, java.time.DayOfWeek.MONDAY))
+    }
 }

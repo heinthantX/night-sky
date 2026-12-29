@@ -57,7 +57,7 @@ object FullTheme {
 
     /** Installed apps plus Night Sky itself: on the home screen it must be reachable too. */
     fun apps(c: Context): List<AppItem> =
-        (Phone.apps(c) + AppItem(c.packageName, c.getString(R.string.app_name))).sortedBy { it.label.lowercase() }
+        (Phone.apps(c) + AppItem(c.packageName, c.getString(R.string.app_name), installedAt = Phone.installedAt(c, c.packageName))).sortedBy { it.label.lowercase() }
 
     /** Saves the first pages and dock once, so shortcuts and the editor see the same ones. */
     fun ensurePages(c: Context, gate: Gate, apps: List<AppItem>) {

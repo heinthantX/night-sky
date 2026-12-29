@@ -8,6 +8,7 @@ import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
@@ -38,11 +39,14 @@ object Phone {
         .filter { it.activityInfo.packageName != c.packageName }
         .map {
             val pkg = it.activityInfo.packageName
-            val installed = runCatching { c.packageManager.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L)
+            val info = it.activityInfo.applicationInfo
             // The app name, not the activity name, is what people search for.
-            AppItem(pkg, it.activityInfo.applicationInfo.loadLabel(c.packageManager).toString(), it.activityInfo.applicationInfo.category, installed)
+            AppItem(pkg, info.loadLabel(c.packageManager).toString(), info.category, installedAt(c, pkg), info.flags and ApplicationInfo.FLAG_SYSTEM != 0)
         }
         .sortedBy { it.label.lowercase() }
+
+    /** The first install, which updates leave alone; 0 when Android does not say. */
+    fun installedAt(c: Context, pkg: String): Long = runCatching { c.packageManager.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L)
 
     fun browsers(c: Context): Set<String> {
         val view = Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)

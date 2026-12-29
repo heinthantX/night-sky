@@ -1,5 +1,8 @@
 package app.nightsky
 
+import java.time.ZoneId
+import java.time.YearMonth
+import java.time.Instant
 import app.nightsky.core.NewApps
 import app.nightsky.core.Rules
 import java.text.Normalizer
@@ -151,7 +154,11 @@ object Recap {
     }
 }
 
-data class AppItem(val pkg: String, val label: String, val category: Int = -1, val installedAt: Long = 0)
+data class AppItem(val pkg: String, val label: String, val category: Int = -1, val installedAt: Long = 0, val cameWithPhone: Boolean = false)
+
+/** Apps installed in the same stretch of time, newest first. [month] is set for [Since.EARLIER] only. */
+data class AppGroup(val since: Since, val month: YearMonth?, val apps: List<AppItem>)
+enum class Since { WEEK, MONTH, EARLIER, PHONE }
 
 enum class AppFilter { ALL, ASLEEP, AWAKE, NEW }
 
@@ -200,6 +207,17 @@ object AppLists {
         }
 
     fun byName(apps: List<AppItem>) = apps.sortedBy { it.label.lowercase() }
+
+    /** Newest installs first. Apps that came with the phone have dates that mean nothing, so they stand last, by name. */
+    fun byDate(apps: List<AppItem>, today: LocalDate, zone: ZoneId, weekStart: DayOfWeek): List<AppGroup> {
+        val (phone, own) = byName(apps).partition { it.cameWithPhone || it.installedAt <= 0 }
+        val week = today.with(TemporalAdjusters.previousOrSame(weekStart))
+        val dated = own.sortedByDescending { it.installedAt }.groupBy {
+            val day = Instant.ofEpochMilli(it.installedAt).atZone(zone).toLocalDate()
+            when { day >= week -> Since.WEEK to null; YearMonth.from(day) == YearMonth.from(today) -> Since.MONTH to null; else -> Since.EARLIER to YearMonth.from(day) }
+        }.map { (k, v) -> AppGroup(k.first, k.second, v) }
+        return if (phone.isEmpty()) dated else dated + AppGroup(Since.PHONE, null, phone)
+    }
 
     fun asleepFirst(apps: List<AppItem>, isAsleep: (String) -> Boolean) =
         apps.sortedWith(compareBy({ !isAsleep(it.pkg) }, { it.label.lowercase() }))

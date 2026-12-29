@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
@@ -47,12 +48,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -61,7 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import app.nightsky.AppGroup
 import app.nightsky.AppItem
+import app.nightsky.Since
 import app.nightsky.AppLists
 import app.nightsky.MainActivity
 import app.nightsky.Phone
@@ -70,12 +75,18 @@ import app.nightsky.R
 import app.nightsky.core.Gate
 import app.nightsky.core.HomePage
 import app.nightsky.look.Look
+import app.nightsky.ui.Chip
 import app.nightsky.ui.LineButton
 import app.nightsky.ui.LetterRail
 import app.nightsky.ui.Menu
 import app.nightsky.ui.RailWidth
 import app.nightsky.ui.Note
 import app.nightsky.ui.SearchBox
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -412,9 +423,14 @@ private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, drag: HomeDrag,
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
     val pull = rememberPull(down = close)
-    val shown = remember(apps, query) { AppLists.search(apps.orEmpty(), query) }
+    val newest = remember(rev) { gate.settings.newestFirst }
+    val locale = LocalConfiguration.current.locales[0]
+    val groups = remember(apps, newest, locale) {
+        if (newest) AppLists.byDate(apps.orEmpty(), LocalDate.now(), ZoneId.systemDefault(), WeekFields.of(locale).firstDayOfWeek) else emptyList()
+    }
+    val shown = remember(apps, groups, query) { AppLists.search(if (newest) groups.flatMap { it.apps } else apps.orEmpty(), query) }
     LaunchedEffect(Unit) { if (gate.settings.searchFirst) focus.requestFocus() }
-    LaunchedEffect(query) { list.scrollToItem(0) }
+    LaunchedEffect(query, newest) { list.scrollToItem(0) }
     fun open(app: AppItem) { FullTheme.launch(context, app.pkg); close() }
     Column(Modifier.fillMaxSize().imePadding().padding(start = 24.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
         if (apps == null) Note(stringResource(R.string.loading)) else if (shown.isEmpty()) Note(stringResource(R.string.no_match))
@@ -424,12 +440,39 @@ private fun AllApps(gate: Gate, apps: List<AppItem>?, rev: Long, drag: HomeDrag,
                 // The few matches of a search sit right above the words typed.
                 verticalArrangement = if (query.isBlank()) Arrangement.Top else Arrangement.Bottom,
             ) {
-                items(shown, key = { it.pkg }) { app ->
+                fun lines(some: List<AppItem>) = items(some, key = { it.pkg }) { app ->
                     AppLine(remember(app) { HomeItem(app.pkg, app) }, remember(rev, app.pkg) { gate.isAsleep(app.pkg) }, drag, null, close)
                 }
+                if (newest && query.isBlank()) groups.forEach { g ->
+                    item(key = "since ${g.since} ${g.month}", contentType = "since") { SinceTitle(g, locale) }
+                    lines(g.apps)
+                } else lines(shown)
             }
-            LetterRail(shown.map { it.label }, { list.firstVisibleItemIndex }) { list.scrollToItem(it) }
+            // Letters only find their place in a list from A to Z.
+            if (!newest) LetterRail(shown.map { it.label }, { list.firstVisibleItemIndex }) { list.scrollToItem(it) }
         }
-        SearchBox(query, Modifier.padding(top = 8.dp, end = 16.dp).focusRequester(focus), { shown.firstOrNull()?.takeIf { query.isNotBlank() }?.let(::open) }) { query = it }
+        val search = @Composable { m: Modifier ->
+            SearchBox(query, m.focusRequester(focus), { shown.firstOrNull()?.takeIf { query.isNotBlank() }?.let(::open) }) { query = it }
+        }
+        val order = @Composable {
+            Row(Modifier.selectableGroup().padding(top = 8.dp), Arrangement.spacedBy(6.dp)) {
+                Chip(stringResource(R.string.order_name), !newest) { gate.settings.newestFirst = false }
+                Chip(stringResource(R.string.order_newest), newest) { gate.settings.newestFirst = true }
+            }
+        }
+        // With large letters the two would leave no room to type.
+        if (LocalDensity.current.fontScale > 1.3f) { order(); search(Modifier.padding(end = 16.dp)) }
+        else Row(Modifier.padding(top = 8.dp, end = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { search(Modifier.weight(1f)); order() }
     }
 }
+
+@Composable
+private fun SinceTitle(group: AppGroup, locale: Locale) = Text(
+    when (group.since) {
+        Since.WEEK -> stringResource(R.string.since_week)
+        Since.MONTH -> stringResource(R.string.since_month)
+        Since.PHONE -> stringResource(R.string.since_phone)
+        Since.EARLIER -> group.month!!.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
+    },
+    Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(shadow = OnPicture),
+)
